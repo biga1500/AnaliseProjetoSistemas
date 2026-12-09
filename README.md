@@ -6,23 +6,23 @@ Projeto Integrador da disciplina de Análise e Projeto de Sistemas (UNISC) para 
 
 | Parte | Documento | Versão |
 | --- | --- | --- |
-| 1 | [Documento de Visão e Lista de Requisitos Priorizados](docs/parte-1-visao-e-requisitos.pdf) | 1.0 · 10/09/2026 |
-| 2 | [Especificação de Requisitos: Histórias de Usuário e Casos de Uso](docs/parte-2-especificacao-de-requisitos.pdf) | 1.1 · 07/12/2026 |
-| 3 | [Documento de Arquitetura e Diagramas UML](docs/parte-3-arquitetura-e-diagramas-uml.pdf) | 1.1 · 07/12/2026 |
-| 4 | [Especificação Técnica, Interfaces e Plano de Testes](docs/parte-4-especificacao-tecnica-e-plano-de-testes.pdf) | 1.1 · 07/12/2026 |
+| 1 | [Documento de Visão e Lista de Requisitos Priorizados](docs/parte-1-visao-e-requisitos.pdf) | 1.1 · 09/12/2026 |
+| 2 | [Especificação de Requisitos: Histórias de Usuário e Casos de Uso](docs/parte-2-especificacao-de-requisitos.pdf) | 1.2 · 09/12/2026 |
+| 3 | [Documento de Arquitetura e Diagramas UML](docs/parte-3-arquitetura-e-diagramas-uml.pdf) | 1.2 · 09/12/2026 |
+| 4 | [Especificação Técnica, Interfaces e Plano de Testes](docs/parte-4-especificacao-tecnica-e-plano-de-testes.pdf) | 1.2 · 09/12/2026 |
 
 ## Escopo do MVP
 
 1. Cidadãos e empresas registram o consumo de combustível, consultam a estimativa de emissão e podem compensá-la voluntariamente via PIX. O histórico reúne comprovantes e permite emitir a declaração anual.
 2. A Engenharia mantém os parâmetros de cálculo por combustível, com histórico e vigência. O Administrador cadastra usuários internos e controla os perfis de acesso.
-3. O Gestor consulta o painel gerencial e vincula o saldo confirmado a projetos ambientais ou ao fundo. O estorno cria um novo lançamento rastreável.
+3. O Gestor consulta o painel, mantém o cadastro básico e a aptidão de projetos e vincula o saldo confirmado a um projeto apto ou ao fundo. O estorno cria um novo lançamento rastreável.
 4. A comunidade consulta dados agregados na área pública. Conteúdo educativo é opcional no MVP (RF12).
 
 Visitas técnicas, laudos fotográficos, evolução física das áreas e gestão de contratos de Pagamento por Serviços Ambientais (PSA) ficam fora do escopo inicial.
 
 ## Diagramas
 
-Os diagramas de arquitetura abaixo têm fontes editáveis em PlantUML e versões em SVG e PNG. As figuras de [casos de uso](diagramas/casos-de-uso.png) e [classes do domínio](diagramas/classes.png) foram extraídas das Partes 2 e 4.
+Os diagramas de arquitetura e o de classes têm fontes editáveis em PlantUML e versões em SVG e PNG. O [diagrama de casos de uso](diagramas/casos-de-uso.png) é a figura da Parte 2.
 
 ### Componentes
 
@@ -41,6 +41,12 @@ Os diagramas de arquitetura abaixo têm fontes editáveis em PlantUML e versões
 ![Diagrama de pacotes](diagramas/pacotes.svg)
 
 [Fonte PlantUML](diagramas/pacotes.puml) · [PNG](diagramas/pacotes.png)
+
+### Classes do domínio
+
+![Diagrama de classes do domínio](diagramas/classes.svg)
+
+[Fonte PlantUML](diagramas/classes.puml) · [PNG](diagramas/classes.png)
 
 ## Decisões de arquitetura
 
@@ -61,8 +67,12 @@ Os diagramas de arquitetura abaixo têm fontes editáveis em PlantUML e versões
 | UC-08 · Consultar transparência pública | RF11 | Indicadores e Transparência |
 | UC-09 · Consultar conteúdos educativos | RF12 | Conteúdo Educativo |
 
-As Partes 2 a 4 detalham os vínculos com as histórias de usuário, os requisitos não funcionais e os casos de teste. A Parte 4 define 22 casos de teste planejados (CT-01 a CT-22).
+As Partes 2 a 4 detalham 12 requisitos funcionais, 5 não funcionais, 14 histórias, 9 casos de uso e 36 testes planejados. Os testes de conteúdo educativo integram o aceite se o RF12 estiver na versão.
+
+## Validações pendentes
+
+O patrocinador precisa validar as regras do fundo e os critérios de aptidão dos projetos, o limiar mínimo de agregação pública, a política de retenção, o volume de referência para o ensaio de carga e a escolha do provedor PIX. Os casos de teste aguardam implementação e execução.
 
 ## Editar e renderizar
 
-Com o PlantUML instalado, execute `plantuml -charset UTF-8 -tsvg diagramas/*.puml` e depois repita com `-tpng` para atualizar os dois formatos. Os três arquivos usam o motor Smetana.
+Com o PlantUML instalado, execute `plantuml -charset UTF-8 -tsvg diagramas/*.puml` e depois repita com `-tpng` para atualizar os dois formatos. Os fontes usam o motor Smetana.

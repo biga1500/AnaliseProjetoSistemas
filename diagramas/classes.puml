@@ -1,0 +1,127 @@
+@startuml
+!pragma layout smetana
+title Plataforma municipal · Modelo de domínio
+skinparam shadowing false
+skinparam classAttributeIconSize 0
+hide empty members
+
+class Usuario {
+  id: UUID
+  nome, cpfCnpj, email: String
+  perfil: PerfilAcesso
+  +anonimizar()
+}
+enum PerfilAcesso {
+  CIDADAO
+  EMPRESA
+  GESTOR
+  ENGENHARIA
+  ADMINISTRADOR
+}
+class Consentimento {
+  versaoPolitica: String
+  aceitoEm: Instant
+}
+class RegistroConsumo {
+  id: UUID
+  dataRegistro: Instant
+  volumeLitros: BigDecimal
+}
+class ParametroEmissao {
+  tipoCombustivel: String
+  fatorKgPorLitro, valorPorKg: BigDecimal
+  vigenteDesde: LocalDate
+  ativo: boolean
+  +isVigenteEm(data)
+}
+class EstimativaEmissao {
+  co2eKg, valorSugerido: BigDecimal
+  fatorAplicado, valorPorKgAplicado: BigDecimal
+  +calcular(consumo, parametro)
+}
+class Compensacao {
+  id: UUID
+  criadaEm: Instant
+  status: StatusCompensacao
+  +criarCobranca()
+  +confirmarPagamento()
+  +cancelar()
+}
+enum StatusCompensacao {
+  PENDENTE
+  PAGA
+  EXPIRADA
+  CANCELADA
+}
+class PagamentoPix {
+  txid: String
+  codigoPix: String
+  expiraEm, pagoEm: Instant
+  status: StatusPagamento
+  +pagoNoPrazo()
+}
+enum StatusPagamento {
+  AGUARDANDO
+  PAGO
+  EXPIRADO
+  CANCELADO
+}
+class ComprovantePagamento {
+  codigoAutenticacao: String
+  valorPago: BigDecimal
+  chaveArquivo: String
+}
+class DeclaracaoAnual {
+  ano: int
+  dataCorte: LocalDate
+  parcial: boolean
+  totalCo2eKg, totalPago: BigDecimal
+  chaveArquivo: String
+}
+class DestinacaoRecurso {
+  id: UUID
+  valor: BigDecimal
+  justificativa: String
+  +estornar()
+}
+class ProjetoAmbiental {
+  id: UUID
+  nome: String
+  disponivelParaRecursos: boolean
+}
+class FundoAmbiental
+class RegistroAuditoria {
+  id: UUID
+  atorRef: UUID
+  operacao: String
+  ocorridoEm: Instant
+  antes, depois: String
+}
+class ConteudoEducativo {
+  titulo, categoria, corpo: String
+}
+
+Usuario "1" -- "0..*" RegistroConsumo
+Usuario "1" -- "0..*" Consentimento
+Usuario "1" -- "0..*" DeclaracaoAnual
+Usuario ..> PerfilAcesso
+RegistroConsumo "1" -- "1" EstimativaEmissao
+ParametroEmissao "1" -- "0..*" EstimativaEmissao : versão aplicada
+EstimativaEmissao "1" -- "0..1" Compensacao
+Compensacao "1" *-- "0..*" PagamentoPix : tentativas
+Compensacao ..> StatusCompensacao
+PagamentoPix ..> StatusPagamento
+PagamentoPix "1" -- "0..1" ComprovantePagamento
+DeclaracaoAnual ..> ComprovantePagamento : consolida
+DestinacaoRecurso "0..*" -- "0..1" ProjetoAmbiental
+DestinacaoRecurso "0..*" -- "0..1" FundoAmbiental
+DestinacaoRecurso "0..1" -- "0..1" DestinacaoRecurso : estorno do original
+note bottom of DestinacaoRecurso
+  Destino exclusivo: projeto ou fundo.
+  A destinação usa o saldo confirmado disponível.
+end note
+note bottom of Compensacao
+  Intenção pendente pode existir sem cobrança.
+  No máximo um pagamento efetiva a compensação.
+end note
+@enduml
