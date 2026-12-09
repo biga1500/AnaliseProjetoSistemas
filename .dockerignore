@@ -1,0 +1,9 @@
+.git
+.railway
+data
+target
+web/node_modules
+web/dist
+docs
+diagramas
+*.log

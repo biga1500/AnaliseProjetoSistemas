@@ -2,6 +2,18 @@
 
 Projeto Integrador da disciplina de Análise e Projeto de Sistemas (UNISC) para Santa Cruz do Sul. A proposta conecta a compensação voluntária de emissões à destinação de recursos para projetos locais ou para o fundo ambiental, com prestação de contas à comunidade.
 
+## Demonstração online
+
+[Abrir a plataforma](https://plataforma-production-3326180f.up.railway.app).
+
+O seletor de perfil alterna entre Cidadão, Empresa, Gestor, Engenharia e Administrador. O cálculo, as cobranças simuladas, o histórico, os PDFs, os parâmetros, as destinações e os estornos usam a API Spring Boot. A sessão de demonstração é isolada por navegador e persistida em H2 no volume da aplicação. A interface usa React 18, TypeScript e Vite.
+
+Use somente dados fictícios. Os perfis demonstrativos substituem autenticação e cadastro pessoais. O QR simulado não contém uma cobrança bancária, e o pedido de anonimização registra apenas um protocolo de teste. PSP, SMTP, autenticação real, migrações, armazenamento de PDFs e anonimização operacional fazem parte da evolução descrita nas Partes 3 e 4.
+
+### Rodar localmente
+
+Com Java 21 e Maven 3.9, rode \`mvn spring-boot:run\` na raiz. Em outro terminal, rode \`npm ci\` e \`npm run dev\` em \`web/\`. Abra o endereço mostrado pelo Vite. Use \`mvn test\` e \`npm run build\` para verificar os dois projetos.
+
 ## Entregas
 
 | Parte | Documento | Versão |
