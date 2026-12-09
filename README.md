@@ -1,10 +1,28 @@
 # Plataforma para o Programa Sistêmico Municipal de Preservação Ambiental
 
-Documentação de arquitetura proposta a partir do **Main Project, versão 0.4, de 10/09/2026**, para Santa Cruz do Sul. O material da Aula 10 apresenta diagramas de componentes, implantação e pacotes e a entrega de documento de arquitetura com diagramas UML.
+Projeto Integrador da disciplina de Análise e Projeto de Sistemas (UNISC) para Santa Cruz do Sul. A proposta conecta a compensação voluntária de emissões à destinação de recursos para projetos locais ou para o fundo ambiental, com prestação de contas à comunidade.
+
+## Entregas
+
+| Parte | Documento | Versão |
+| --- | --- | --- |
+| 1 | [Documento de Visão e Lista de Requisitos Priorizados](docs/parte-1-visao-e-requisitos.pdf) | 1.0 · 10/09/2026 |
+| 2 | [Especificação de Requisitos: Histórias de Usuário e Casos de Uso](docs/parte-2-especificacao-de-requisitos.pdf) | 1.1 · 07/12/2026 |
+| 3 | [Documento de Arquitetura e Diagramas UML](docs/parte-3-arquitetura-e-diagramas-uml.pdf) | 1.1 · 07/12/2026 |
+| 4 | [Especificação Técnica, Interfaces e Plano de Testes](docs/parte-4-especificacao-tecnica-e-plano-de-testes.pdf) | 1.1 · 07/12/2026 |
+
+## Escopo do MVP
+
+1. Cidadãos e empresas registram o consumo de combustível, consultam a estimativa de emissão e podem compensá-la voluntariamente via PIX. O histórico reúne comprovantes e permite emitir a declaração anual.
+2. A Engenharia mantém os parâmetros de cálculo por combustível, com histórico e vigência. O Administrador cadastra usuários internos e controla os perfis de acesso.
+3. O Gestor consulta o painel gerencial e vincula o saldo confirmado a projetos ambientais ou ao fundo. O estorno cria um novo lançamento rastreável.
+4. A comunidade consulta dados agregados na área pública. Conteúdo educativo é opcional no MVP (RF12).
+
+Visitas técnicas, laudos fotográficos, evolução física das áreas e gestão de contratos de Pagamento por Serviços Ambientais (PSA) ficam fora do escopo inicial.
 
 ## Diagramas
 
-Os fontes editáveis são PlantUML. As imagens abaixo foram geradas a partir desses fontes e estão disponíveis em SVG e PNG.
+Os diagramas de arquitetura abaixo têm fontes editáveis em PlantUML e versões em SVG e PNG. As figuras de [casos de uso](diagramas/casos-de-uso.png) e [classes do domínio](diagramas/classes.png) foram extraídas das Partes 2 e 4.
 
 ### Componentes
 
@@ -24,56 +42,27 @@ Os fontes editáveis são PlantUML. As imagens abaixo foram geradas a partir des
 
 [Fonte PlantUML](diagramas/pacotes.puml) · [PNG](diagramas/pacotes.png)
 
-## Decisão arquitetural (ADR-001)
+## Decisões de arquitetura
 
-**Status:** proposta para o MVP; o documento de visão não define uma arquitetura ou tecnologias.
-
-**Contexto:** integrar cadastro, cálculo, compensação voluntária, PIX, destinação de recursos e acompanhamento ambiental, preservando rastreabilidade e dados pessoais. O escopo prevê evolução gradual.
-
-**Decisão:** monólito modular com camadas de apresentação, aplicação, domínio e infraestrutura. Os módulos têm responsabilidades separadas, mas são inicialmente implantados como uma aplicação. A integração PIX fica isolada em um adaptador externo. As regras de negócio dependem de portas, implementadas pela infraestrutura.
-
-**Justificativa:** simplifica operação e consistência dos registros no MVP, mantendo separação suficiente para evolução. Não há no documento evidência de necessidade de implantar cada módulo como serviço independente.
-
-**Consequências:** os módulos compartilham implantação e banco; alterações exigem coordenação. Limites de pacotes e autorização precisam ser respeitados. Consultas consolidadas devem preservar o desempenho conforme o volume cresce (RNF04).
-
-## Fluxo principal
-
-1. Cidadão ou empresa se cadastra, autentica e registra tipo e volume de combustível.
-2. A aplicação valida os dados e calcula CO2 equivalente e valor sugerido com parâmetros mantidos pela Engenharia.
-3. O participante confirma a intenção de compensação e recebe QR Code / PIX Copia e Cola.
-4. Após confirmação do provedor, a aplicação registra o pagamento, atualiza o status e disponibiliza comprovante no histórico.
-5. O gestor vincula recursos confirmados a projetos ou ao fundo ambiental. Técnicos registram visitas, fotos e evolução das áreas.
-6. Gestores consultam indicadores; a comunidade consulta resultados agregados.
-
-O pagamento pode expirar após 15 minutos, conforme US-02, permitindo nova cobrança. Indisponibilidade do provedor interrompe a geração e informa tentativa posterior. Uma estimativa de carbono é pré-condição da compensação, conforme UC-02.
+- [ADR-001: Estilo arquitetural](docs/arquitetura/ADR-001-estilo-arquitetural.md) registra a escolha do monólito modular em quatro camadas.
+- [ADR-002: Stack tecnológica](docs/arquitetura/ADR-002-stack-tecnologica.md) reúne a proposta de tecnologias para o MVP e as alternativas consideradas.
 
 ## Rastreabilidade
 
-| Requisitos | Responsabilidade |
-| --- | --- |
-| RF01–RF02 | Identidade e autorização por perfil |
-| RF03–RF04 | Registro de consumo, estimativa e manutenção de parâmetros pela Engenharia |
-| RF05, RF07, RF10 | Compensação, histórico, comprovante e declaração anual |
-| RF06 | Integração com pagamento PIX |
-| RF08 | Destinação de recursos a projetos ou fundo |
-| RF09, RF11 | Dashboard gerencial e transparência pública agregada |
-| RF12 | Conteúdo educativo, opcional no MVP (Could Have) |
-| Escopo inicial | Gestão de projetos, áreas, responsáveis, visitas, fotos e evolução |
-| RNF01–RNF02 | Proteção de dados, autorização, logs e rastreabilidade |
-| RNF03–RNF05 | Interface simples, crescimento gradual e publicação agregada |
+| Caso de uso | Requisitos funcionais | Módulo |
+| --- | --- | --- |
+| UC-01 · Calcular emissão de carbono | RF03, RF04 | Emissões e Parâmetros |
+| UC-02 · Realizar compensação via PIX | RF05, RF06, RF07 | Compensação e Pagamentos |
+| UC-03 · Cadastrar e autenticar usuário | RF01, RF02 | Identidade e Acesso |
+| UC-04 · Gerenciar parâmetros de cálculo | RF04 | Emissões e Parâmetros |
+| UC-05 · Consultar histórico e emitir declaração anual | RF07, RF10 | Documentos |
+| UC-06 · Vincular recursos a projetos ou ao fundo | RF08 | Recursos e Projetos |
+| UC-07 · Visualizar dashboard gerencial | RF02, RF09 | Indicadores e Transparência |
+| UC-08 · Consultar transparência pública | RF11 | Indicadores e Transparência |
+| UC-09 · Consultar conteúdos educativos | RF12 | Conteúdo Educativo |
 
-## Premissas de modelagem
-
-- Engenharia é representada pelo perfil técnico; gestor e administrador aparecem agrupados visualmente, mas mantêm permissões distintas (RF02).
-- Proprietários, produtores, conselho e instituições de pesquisa são stakeholders; o documento não especifica operações próprias suficientes para criar módulos ou portais exclusivos para eles.
-- Não foi modelada integração com Receita Estadual ou postos: RF03 prevê informação pelo usuário e a integração obrigatória com postos está fora do escopo inicial.
-- Webhook autenticado, proxy HTTPS, SGBD relacional, armazenamento privado e backups são propostas técnicas; não são tecnologias ou infraestrutura já contratadas.
-- Comunicações com usuários constam da visão geral, mas não têm RF específico: nesta proposta são avisos na interface; canais externos dependem de detalhamento posterior.
-- Declarações são documentos de compensação voluntária, não certificação de créditos de carbono regulados.
-- O portal público usa consultas agregadas e não permite acessar dados pessoais ou arquivos privados.
+As Partes 2 a 4 detalham os vínculos com as histórias de usuário, os requisitos não funcionais e os casos de teste. A Parte 4 define 22 casos de teste planejados (CT-01 a CT-22).
 
 ## Editar e renderizar
 
-Abra um arquivo `.puml` no [PlantUML Web Server](https://www.plantuml.com/plantuml/uml/) e cole o conteúdo. Também é possível renderizar os três arquivos com uma instalação local do PlantUML.
-
-O link de PlantUML fornecido inicialmente contém apenas o exemplo `Bob -> Alice : hello`; ele foi usado como ferramenta, não como modelo do projeto.
+Com o PlantUML instalado, execute `plantuml -charset UTF-8 -tsvg diagramas/*.puml` e depois repita com `-tpng` para atualizar os dois formatos. Os três arquivos usam o motor Smetana.

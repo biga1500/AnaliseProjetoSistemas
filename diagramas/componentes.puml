@@ -1,73 +1,70 @@
 @startuml
-title Plataforma Municipal de Preservação Ambiental — Componentes
-left to right direction
+!pragma layout smetana
+title Plataforma Municipal de Preservação Ambiental — Componentes do MVP
 skinparam componentStyle uml2
 skinparam shadowing false
-actor "Cidadão / Empresa" as participante
-actor "Técnico / Engenharia" as tecnico
-actor "Gestor / Administrador" as gestor
-actor "Comunidade" as comunidade
-rectangle "Plataforma municipal" {
-  component "Portal de participação" as portal <<frontend>>
-  component "Portal de gestão" as gestao <<frontend>>
-  component "Área pública" as publico <<frontend>>
-  interface "API de participação" as ip
-  interface "API de gestão" as ig
-  interface "API pública agregada" as ia
-  package "Aplicação em camadas (monólito modular)" {
-    component "Identidade e autorização\nRF01, RF02" as auth
-    component "Consumo e cálculo de emissões\nRF03, RF04" as carbono
-    component "Compensações e documentos\nRF05, RF07, RF10" as compensacao
-    component "Pagamentos PIX\nRF06" as pagamentos
-    component "Projetos e destinação de recursos\nRF08 + escopo inicial" as projetos
-    component "Indicadores e transparência\nRF09, RF11" as indicadores
-    component "Conteúdo educativo\nRF12 — opcional" as educacao
-    component "Persistência e auditoria\nRNF01, RNF02" as persistencia
-  }
-  database "Banco de dados" as db
+
+package "SPA · React 18 + TypeScript" {
+  component "Participante\nCidadão e Empresa" as portal
+  component "Gestão\nGestor, Engenharia e Administrador" as gestao
+  component "Público\nVisitante / Comunidade" as publico
 }
-cloud "Provedor de pagamentos PIX" as pix <<externo>>
-participante --> portal
-tecnico --> gestao
-gestor --> gestao
-comunidade --> publico
-portal ..> ip : HTTPS
-gestao ..> ig : HTTPS
-publico ..> ia : HTTPS
-ip -- carbono
-ip -- compensacao
-ip -- auth
-ig -- auth
-ig -- carbono
-ig -- projetos
-ig -- indicadores
-ia -- indicadores
-ia -- educacao
-carbono ..> auth : verifica acesso
-compensacao ..> auth : verifica acesso
-projetos ..> auth : verifica acesso
-indicadores ..> auth : acesso gerencial
-compensacao ..> pagamentos : solicita cobrança / recebe status
-pagamentos ..> pix : criar / consultar cobrança HTTPS
-pix ..> pagamentos : confirmação autenticada (webhook)
-carbono ..> persistencia
-compensacao ..> persistencia
-pagamentos ..> persistencia
-projetos ..> persistencia
-auth ..> persistencia
-indicadores ..> persistencia : consulta dados consolidados
-educacao ..> persistencia
+
+package "Back-end · Spring Boot 3 / Java 21" {
+  package "Apresentação" {
+    component "API REST /api/**\nControllers, DTOs e filtros" as api
+    component "Webhook PIX\nConfirmação autenticada" as webhook
+  }
+  package "Aplicação e domínio" {
+    component "Casos de uso\nAutorização e transações" as casos
+    component "Identidade e Acesso\nRF01, RF02, RNF01" as auth
+    component "Emissões e Parâmetros\nRF03, RF04" as carbono
+    component "Compensação e Pagamentos\nRF05 a RF07" as compensacao
+    component "Documentos\nRF07, RF10" as documentos
+    component "Recursos e Projetos\nRF08" as projetos
+    component "Indicadores e Transparência\nRF09, RF11, RNF05" as indicadores
+    component "Conteúdo Educativo\nRF12 (Could Have)" as educacao
+    component "Auditoria\nRNF02" as auditoria
+  }
+  package "Infraestrutura" {
+    component "Persistência\nJPA + Flyway" as persistencia
+    component "Adaptador PIX" as adaptadorPix
+    component "Arquivos e PDF\nAPI S3 + OpenPDF" as arquivos
+    component "Adaptador de e-mail\nSpring Mail" as email
+    component "Auditoria append-only" as log
+  }
+}
+
+database "PostgreSQL 16" as db
+cloud "PSP PIX" as pix
+storage "MinIO · bucket privado" as minio
+cloud "Servidor SMTP" as smtp
+
+portal ..> api : HTTPS / JSON
+gestao ..> api
+publico ..> api
+pix ..> webhook : confirmar pagamento
+api ..> casos
+webhook ..> casos
+
+casos ..> auth
+casos ..> carbono
+casos ..> compensacao
+casos ..> documentos
+casos ..> projetos
+casos ..> indicadores
+casos ..> educacao
+casos ..> auditoria
+
+casos ..> persistencia : IRepositorios
+compensacao ..> adaptadorPix : IGatewayPix
+documentos ..> arquivos : IArmazenamentoArquivos
+auth ..> email : IEnvioEmail
+auditoria ..> log : IAuditoria
+
 persistencia --> db
-note bottom of carbono
-Engenharia mantém os parâmetros validados.
-Cálculo gera estimativa de CO2e e valor sugerido.
-end note
-note bottom of projetos
-Gestão de áreas, responsáveis, visitas, fotos e evolução.
-Destinação de recursos confirmados a projetos ou fundo.
-end note
-note bottom of indicadores
-Transparência expõe apenas dados agregados.
-Dashboard gerencial exige perfil autorizado.
-end note
+log --> db
+adaptadorPix --> pix : gerar / consultar
+arquivos --> minio : documentos PDF
+email --> smtp : links de senha
 @enduml
