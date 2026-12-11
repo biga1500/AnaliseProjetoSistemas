@@ -3,22 +3,30 @@ package br.edu.unisc.ppa;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import java.net.CookieManager;
+import java.net.HttpCookie;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.time.Clock;
+import java.time.Instant;
 import java.util.Map;
+import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
+import org.springframework.jdbc.core.JdbcTemplate;
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
     properties = "spring.datasource.url=jdbc:h2:mem:for-login-tests;DB_CLOSE_DELAY=-1")
 class LoginTest {
     @LocalServerPort private int port;
     @Autowired private ObjectMapper json;
+    @Autowired private JdbcTemplate db;
+    @Autowired private Clock clock;
 
     @Test
     void signsInWithCredentialsAndChecksPermissionsOnTheServer() throws Exception {
@@ -61,6 +69,41 @@ class LoginTest {
         assertRole(login(browser, "operador", password), "GESTOR");
         assertThat(get(browser, "/manager").statusCode()).isEqualTo(200);
         assertThat(get(browser, "/people").statusCode()).isEqualTo(403);
+    }
+
+    @Test
+    void signsInAndPreservesRecordsFromBeforeAuthenticationWasAdded() throws Exception {
+        String workspaceId = UUID.randomUUID().toString();
+        ObjectNode contents = json.valueToTree(Workspace.sample());
+        contents.remove("credentials");
+        contents.put("personId", 5);
+        contents.put("nextId", 101);
+        contents.withArray("estimates").addObject()
+            .put("id", 100).put("owner", 1).put("fuel", "Gasolina").put("liters", 50)
+            .put("co2", 128.85).put("value", 64.43).put("created", Instant.now(clock).toString());
+        db.update("INSERT INTO workspaces (workspace_id, contents, touched) VALUES (?, ?, ?)",
+            workspaceId, json.writeValueAsString(contents), clock.instant().getEpochSecond());
+
+        CookieManager cookies = new CookieManager();
+        HttpCookie workspace = new HttpCookie("ppa_demo", workspaceId);
+        workspace.setVersion(0);
+        workspace.setPath("/");
+        cookies.getCookieStore().add(uri("/session"), workspace);
+        HttpClient browser = HttpClient.newBuilder().cookieHandler(cookies).build();
+
+        assertThat(get(browser, "/public").statusCode()).isEqualTo(200);
+        assertThat(get(browser, "/session").statusCode()).isEqualTo(204);
+        assertRole(login(browser, "cidadao", "PpaDemo2026!"), "CIDADAO");
+        assertThat(get(browser, "/people").statusCode()).isEqualTo(403);
+        HttpResponse<String> history = get(browser, "/history");
+        assertThat(history.statusCode()).isEqualTo(200);
+        assertThat(json.readTree(history.body()).get(0).path("estimate").path("id").asLong()).isEqualTo(100);
+
+        assertThat(post(browser, "/estimates", Map.of("fuel", "Gasolina", "liters", 10), true).statusCode())
+            .isEqualTo(200);
+        String saved = db.queryForObject("SELECT contents FROM workspaces WHERE workspace_id = ?", String.class, workspaceId);
+        assertThat(json.readTree(saved).has("personId")).isFalse();
+        assertThat(json.readTree(saved).path("estimates").size()).isEqualTo(2);
     }
 
     private HttpResponse<String> login(HttpClient browser, String account, String password) throws Exception {

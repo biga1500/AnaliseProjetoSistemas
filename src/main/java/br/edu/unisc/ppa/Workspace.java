@@ -1,6 +1,6 @@
 package br.edu.unisc.ppa;
 
-import com.fasterxml.jackson.annotation.JsonIgnore;
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -9,6 +9,8 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
+// Earlier workspaces stored the selected profile here. The login session now supplies the active account.
+@JsonIgnoreProperties("personId")
 final class Workspace {
     enum Role { CIDADAO, EMPRESA, GESTOR, ENGENHARIA, ADMINISTRADOR }
     enum Status { PENDENTE, PAGA, EXPIRADA, CANCELADA }
@@ -23,7 +25,7 @@ final class Workspace {
     record Audit(Instant time, String operation, String detail) {}
 
     public long nextId = 100;
-    @JsonIgnore long personId;
+    long personId;
     public List<Factor> factors = new ArrayList<>();
     public List<Estimate> estimates = new ArrayList<>();
     public List<Payment> payments = new ArrayList<>();
