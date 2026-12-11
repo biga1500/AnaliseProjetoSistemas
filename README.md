@@ -16,7 +16,7 @@ O acesso às áreas restritas usa e-mail e senha. A conta autenticada define as 
 | Engenharia | `engenharia@ppa.test` |
 | Administrador | `admin@ppa.test` |
 
-Senha pública das cinco contas de demonstração: `PpaDemo2026!`. Para trocar de perfil na apresentação, saia da conta e entre com outro e-mail no mesmo navegador. A sessão expira após 30 minutos de inatividade. As contas internas criadas pelo Administrador usam e-mail fictício em `@ppa.test` e senha própria, válida no mesmo ambiente de navegador.
+Senha pública das cinco contas de demonstração: `PpaDemo2026!`. Digite o e-mail e a senha na tela de login. Para trocar de perfil na apresentação, saia da conta e entre com outro e-mail no mesmo navegador. A sessão expira após 30 minutos de inatividade. As contas internas criadas pelo Administrador usam e-mail fictício em `@ppa.test` e senha própria, válida no mesmo ambiente de navegador.
 
 Em **Usuários e perfis**, o Administrador pode editar nome, e-mail, perfil e senha de uma conta cadastrada, ou excluí-la após confirmar. As cinco contas fixas de demonstração e a conta em uso ficam protegidas.
 
@@ -34,7 +34,7 @@ Com Java 21 e Maven 3.9, rode `mvn spring-boot:run` na raiz. Em outro terminal, 
 | 2 | [Especificação de Requisitos: Histórias de Usuário e Casos de Uso](docs/parte-2-especificacao-de-requisitos.pdf) | 1.2 · 09/12/2026 |
 | 3 | [Documento de Arquitetura e Diagramas UML](docs/parte-3-arquitetura-e-diagramas-uml.pdf) | 1.2 · 09/12/2026 |
 | 4 | [Especificação Técnica, Interfaces e Plano de Testes](docs/parte-4-especificacao-tecnica-e-plano-de-testes.pdf) | 1.2 · 09/12/2026 |
-| 5 | [Documentação completa, roteiro e telas de login](docs/parte-5-documentacao-completa.pdf) | 1.1 · 11/12/2026 |
+| 5 | [Documentação completa, roteiro, login e gestão de usuários](docs/parte-5-documentacao-completa.pdf) | 1.2 · 11/12/2026 |
 
 ## Escopo do MVP
 
