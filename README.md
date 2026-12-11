@@ -32,6 +32,7 @@ Com Java 21 e Maven 3.9, rode `mvn spring-boot:run` na raiz. Em outro terminal, 
 | 2 | [Especificação de Requisitos: Histórias de Usuário e Casos de Uso](docs/parte-2-especificacao-de-requisitos.pdf) | 1.2 · 09/12/2026 |
 | 3 | [Documento de Arquitetura e Diagramas UML](docs/parte-3-arquitetura-e-diagramas-uml.pdf) | 1.2 · 09/12/2026 |
 | 4 | [Especificação Técnica, Interfaces e Plano de Testes](docs/parte-4-especificacao-tecnica-e-plano-de-testes.pdf) | 1.2 · 09/12/2026 |
+| 5 | [Documentação completa, roteiro e telas de login](docs/parte-5-documentacao-completa.pdf) | 1.1 · 11/12/2026 |
 
 ## Escopo do MVP
 
