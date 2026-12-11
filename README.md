@@ -18,6 +18,8 @@ O acesso às áreas restritas usa e-mail e senha. A conta autenticada define as 
 
 Senha pública das cinco contas de demonstração: `PpaDemo2026!`. Para trocar de perfil na apresentação, saia da conta e entre com outro e-mail no mesmo navegador. A sessão expira após 30 minutos de inatividade. As contas internas criadas pelo Administrador usam e-mail fictício em `@ppa.test` e senha própria, válida no mesmo ambiente de navegador.
 
+Em **Usuários e perfis**, o Administrador pode editar nome, e-mail, perfil e senha de uma conta cadastrada, ou excluí-la após confirmar. As cinco contas fixas de demonstração e a conta em uso ficam protegidas.
+
 Use somente dados fictícios. PIX e protocolo de anonimização são simulados. Cadastro público, recuperação de senha por e-mail, integração bancária, armazenamento operacional de PDFs e anonimização efetiva seguem no escopo proposto nas Partes 3 e 4.
 
 ### Rodar localmente

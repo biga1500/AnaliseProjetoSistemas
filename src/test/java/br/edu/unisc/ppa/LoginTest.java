@@ -106,6 +106,48 @@ class LoginTest {
         assertThat(json.readTree(saved).path("estimates").size()).isEqualTo(2);
     }
 
+    @Test
+    void managesAccountsAndRejectsExistingSessionsAfterDeletion() throws Exception {
+        CookieManager cookies = new CookieManager();
+        HttpClient admin = HttpClient.newBuilder().cookieHandler(cookies).build();
+        assertRole(login(admin, "admin", "PpaDemo2026!"), "ADMINISTRADOR");
+        String password = "ContaTeste92!";
+        HttpResponse<String> created = post(admin, "/people", Map.of("name", "Conta de teste",
+            "email", "nova@ppa.test", "role", "GESTOR", "password", password), true);
+        assertThat(created.statusCode()).isEqualTo(200);
+        String account = "/people/" + json.readTree(created.body()).path("id").asLong();
+        assertThat(send(admin, "DELETE", "/people/1", null, true).statusCode()).isEqualTo(400);
+        assertThat(send(admin, "PATCH", "/people/5", Map.of("name", "Outro nome"), true).statusCode()).isEqualTo(400);
+        assertThat(send(admin, "PATCH", account, Map.of("email", "admin@ppa.test"), true).statusCode())
+            .isEqualTo(409);
+        HttpResponse<String> changed = send(admin, "PATCH", account,
+            Map.of("name", "Conta atualizada", "email", "alterada@ppa.test", "role", "ENGENHARIA"), true);
+        assertThat(changed.statusCode()).isEqualTo(200);
+        assertThat(changed.body()).contains("Conta atualizada", "alterada@ppa.test", "ENGENHARIA")
+            .doesNotContain(password, "hash");
+
+        CookieManager memberCookies = new CookieManager();
+        HttpCookie workspace = cookies.getCookieStore().getCookies().stream()
+            .filter(cookie -> cookie.getName().equals("ppa_demo")).findFirst().orElseThrow();
+        memberCookies.getCookieStore().add(uri("/session"), workspace);
+        HttpClient member = HttpClient.newBuilder().cookieHandler(memberCookies).build();
+        assertThat(login(member, "nova", password).statusCode()).isEqualTo(401);
+        assertRole(login(member, "alterada", password), "ENGENHARIA");
+        assertThat(send(member, "PATCH", account, Map.of("name", "Sem permissão"), true).statusCode())
+            .isEqualTo(403);
+        assertThat(send(member, "DELETE", account, null, true).statusCode()).isEqualTo(403);
+
+        String newPassword = "OutraSenha2026!";
+        assertThat(send(admin, "PATCH", account, Map.of("password", newPassword), true).statusCode())
+            .isEqualTo(200);
+        assertThat(login(member, "alterada", password).statusCode()).isEqualTo(401);
+        assertRole(login(member, "alterada", newPassword), "ENGENHARIA");
+        assertThat(send(admin, "DELETE", account, null, true).statusCode()).isEqualTo(204);
+        assertThat(get(member, "/factors").statusCode()).isEqualTo(401);
+        assertThat(login(member, "alterada", newPassword).statusCode()).isEqualTo(401);
+        assertThat(get(admin, "/people").body()).doesNotContain("alterada@ppa.test");
+    }
+
     private HttpResponse<String> login(HttpClient browser, String account, String password) throws Exception {
         return post(browser, "/session/login", credentials(account, password), true);
     }
@@ -125,8 +167,15 @@ class LoginTest {
 
     private HttpResponse<String> post(HttpClient browser, String path, Map<String, ?> body, boolean withHeader)
             throws Exception {
-        HttpRequest.Builder request = HttpRequest.newBuilder(uri(path)).header("Content-Type", "application/json")
-            .POST(HttpRequest.BodyPublishers.ofString(json.writeValueAsString(body)));
+        return send(browser, "POST", path, body, withHeader);
+    }
+
+    private HttpResponse<String> send(HttpClient browser, String method, String path, Map<String, ?> body,
+                                      boolean withHeader) throws Exception {
+        HttpRequest.Builder request = HttpRequest.newBuilder(uri(path));
+        if (body == null) request.method(method, HttpRequest.BodyPublishers.noBody());
+        else request.header("Content-Type", "application/json")
+            .method(method, HttpRequest.BodyPublishers.ofString(json.writeValueAsString(body)));
         if (withHeader) request.header("X-PPA-Request", "1");
         return browser.send(request.build(), HttpResponse.BodyHandlers.ofString());
     }

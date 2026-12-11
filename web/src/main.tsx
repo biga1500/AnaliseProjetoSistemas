@@ -1,9 +1,9 @@
-import React, { FormEvent, ReactNode, useEffect, useState } from 'react';
+import React, { FormEvent, ReactNode, useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import {
   Activity, BadgeCheck, BookOpen, Calculator, ChartNoAxesCombined, CircleHelp,
   ClipboardList, Coins, Copy, Download, Droplets, Eye, EyeOff, FileText, Fuel, Globe2, Leaf, LogIn, LogOut, Menu,
-  Plus, QrCode, Settings2, ShieldCheck, Trees, Users, Wallet, X,
+  Pencil, Plus, QrCode, Save, Settings2, ShieldCheck, Trash2, Trees, Users, Wallet, X,
 } from 'lucide-react';
 import './style.css';
 
@@ -397,36 +397,102 @@ function FactorView() {
 function AdminView({ activeId }: { activeId: number }) {
   const people = useData<Account[]>('/people');
   const action = useAction();
+  const nameInput = useRef<HTMLInputElement>(null);
+  const cancelDeletionButton = useRef<HTMLButtonElement>(null);
+  const [editedAccount, setEditedAccount] = useState<Account | null>(null);
+  const [deleting, setDeleting] = useState<Account | null>(null);
+  const [message, setMessage] = useState('');
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [role, setRole] = useState<Role>('GESTOR');
+  const editing = editedAccount !== null;
+  const needsPassword = !editedAccount?.email;
+  const availableRoles: Role[] = editing ? Object.keys(roles) as Role[] : ['GESTOR', 'ENGENHARIA', 'ADMINISTRADOR'];
+
+  useEffect(() => {
+    if (deleting) cancelDeletionButton.current?.focus();
+  }, [deleting]);
+
+  function loadForm(person?: Account) {
+    action.setError('');
+    setMessage('');
+    setDeleting(null);
+    setEditedAccount(person ?? null);
+    setName(person?.name ?? '');
+    setEmail(person?.email ?? '');
+    setPassword('');
+    setRole(person?.role ?? 'GESTOR');
+    nameInput.current?.focus();
+  }
+
+  function save(event: FormEvent) {
+    event.preventDefault();
+    setMessage('');
+    void action.run(async () => {
+      const account = { name, role, email, password };
+      if (editedAccount) await request('/people/' + editedAccount.id, 'PATCH', account);
+      else await request('/people', 'POST', account);
+      loadForm();
+      setMessage(editing ? 'Alterações salvas.' : 'Conta cadastrada.');
+      people.reload();
+    });
+  }
+
+  function confirmDeletion(person: Account) {
+    void action.run(async () => {
+      await request('/people/' + person.id, 'DELETE');
+      if (editedAccount?.id === person.id) loadForm();
+      setDeleting(null);
+      setMessage('Conta excluída.');
+      people.reload();
+    });
+  }
+
   return <>
     <Heading icon={<Users/>} title="Usuários e perfis" detail="Contas fictícias e permissões da demonstração." />
-    <Notice error={people.error || action.error}/>
-    <Card><h2>Cadastrar perfil interno</h2>
-      <form className="form-row" onSubmit={event => {
-        event.preventDefault();
-        void action.run(async () => {
-          await request('/people', 'POST', { name, role, email, password });
-          setName(''); setEmail(''); setPassword(''); people.reload();
-        });
-      }}>
-        <Field label="Apelido fictício"><input maxLength={55} required value={name} onChange={e => setName(e.target.value)} placeholder="Ex.: Gestor de teste"/></Field>
+    <Card><h2>{editing ? 'Editar usuário' : 'Cadastrar perfil interno'}</h2>
+      {deleting === null && <Notice error={action.error}>{message}</Notice>}
+      <form className="form-row" onSubmit={save}>
+        <Field label="Apelido fictício"><input ref={nameInput} maxLength={55} required value={name} onChange={e => setName(e.target.value)} placeholder="Ex.: Gestor de teste"/></Field>
         <Field label="E-mail fictício"><input type="email" autoComplete="off" maxLength={72} required value={email} onChange={e => setEmail(e.target.value)} placeholder="conta@ppa.test"/></Field>
-        <Field label="Senha inicial"><input type="password" autoComplete="new-password" minLength={8} maxLength={72} required value={password} onChange={e => setPassword(e.target.value)}/></Field>
-        <Field label="Perfil"><select value={role} onChange={e => setRole(e.target.value as Role)}>{(['GESTOR','ENGENHARIA','ADMINISTRADOR'] as Role[]).map(r => <option key={r} value={r}>{roles[r]}</option>)}</select></Field>
-        <button className="primary" disabled={action.busy}><Plus size={17}/>Cadastrar</button>
+        <Field label={needsPassword ? 'Senha inicial' : 'Nova senha (opcional)'}><input type="password" autoComplete="new-password" minLength={8} maxLength={72} required={needsPassword} value={password} onChange={e => setPassword(e.target.value)}/></Field>
+        <Field label="Perfil"><select value={role} onChange={e => setRole(e.target.value as Role)}>{availableRoles.map(r => <option key={r} value={r}>{roles[r]}</option>)}</select></Field>
+        <button className="primary" disabled={action.busy || deleting !== null}>{editing ? <Save size={17}/> : <Plus size={17}/>}
+          {editing ? 'Salvar alterações' : 'Cadastrar'}
+        </button>
+        {editing && <button type="button" className="secondary" disabled={action.busy} onClick={() => loadForm()}>Cancelar edição</button>}
       </form>
     </Card>
     <Card><h2>Perfis cadastrados</h2>
-      <div className="table-wrap"><table><thead><tr><th>Conta</th><th>Nome</th><th>E-mail</th><th>Perfil</th></tr></thead>
-        <tbody>{people.data?.map(p => <tr key={p.id}><td>#{p.id}</td><td>{p.name}</td><td>{p.email ?? 'Sem credenciais'}</td><td>{p.id <= 5 || p.id === activeId ? roles[p.role] :
-          <select aria-label={'Perfil de ' + p.name} disabled={action.busy} value={p.role} onChange={e => {
-            const selected = e.target.value;
-            void action.run(async () => { await request('/people/' + p.id, 'PATCH', { role: selected }); people.reload(); });
-          }}>{Object.entries(roles).map(([value,label]) => <option key={value} value={value}>{label}</option>)}</select>}</td></tr>)}</tbody>
+      <Notice error={people.error}/>
+      <div className="table-wrap"><table><thead><tr><th>Conta</th><th>Nome</th><th>E-mail</th><th>Perfil</th><th>Ações</th></tr></thead>
+        <tbody>{people.data?.map(p => <tr key={p.id}>
+          <td>#{p.id}</td><td>{p.name}</td><td>{p.email ?? 'Sem credenciais'}</td><td>{roles[p.role]}</td>
+          <td>{p.id <= 5 ? <span className="subtle">Conta de demonstração</span> :
+            p.id === activeId ? <span className="subtle">Sua conta</span> :
+              <div className="row-actions">
+                <button type="button" className="secondary" disabled={action.busy} onClick={() => loadForm(p)}><Pencil size={15}/>Editar</button>
+                <button type="button" className="secondary danger" disabled={action.busy} onClick={() => {
+                  action.setError(''); setMessage(''); setDeleting(p);
+                }}><Trash2 size={15}/>Excluir</button>
+              </div>
+          }</td>
+        </tr>)}</tbody>
       </table></div>
+      {deleting && <div className="account-confirm" role="group" aria-labelledby="delete-account-title">
+        <h3 id="delete-account-title">Excluir {deleting.name}?</h3>
+        <p>Esta conta perderá o acesso à plataforma.</p>
+        <Notice error={action.error}/>
+        <div className="row-actions">
+          <button type="button" className="secondary danger" disabled={action.busy} onClick={() => confirmDeletion(deleting)}>
+            <Trash2 size={15}/>Confirmar exclusão
+          </button>
+          <button ref={cancelDeletionButton} type="button" className="secondary" disabled={action.busy} onClick={() => {
+            action.setError(''); setDeleting(null);
+          }}>Cancelar exclusão</button>
+        </div>
+      </div>}
     </Card>
   </>;
 }

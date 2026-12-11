@@ -61,7 +61,6 @@ class DemoApi {
     record Identity(String workspace, long account) {}
     record PersonInput(String name, Role role, String email, String password) {}
     record AccountView(long id, String name, Role role, String email) {}
-    record RoleInput(Role role) {}
     record HistoryRow(Estimate estimate, Payment payment) {}
     record DemoSession(Person person, List<Person> profiles, List<Factor> fuels) {}
     record ProjectTotal(String project, BigDecimal amount) {}
@@ -100,7 +99,7 @@ class DemoApi {
                 .httpOnly(true).secure(request.isSecure()).sameSite("Lax").path("/").maxAge(7 * 24 * 3600).build().toString());
         }
         DemoSession result = store.use(id, false, w -> {
-            w.personId = account;
+            setActor(w, account);
             return sessionInfo(w);
         });
         invalidateLogin();
@@ -375,16 +374,29 @@ class DemoApi {
     }
 
     @PatchMapping("/people/{id}")
-    Person changeRole(@CookieValue(name = SESSION, required = false) String token, @PathVariable long id, @RequestBody RoleInput input) {
+    AccountView updatePerson(@CookieValue(name = SESSION, required = false) String token,
+                             @PathVariable long id, @RequestBody PersonInput input) {
         return action(token, true, w -> {
-            require(w, ADMINISTRADOR);
-            if (id <= 5 || id == w.personId || input.role() == null)
-                throw failure(BAD_REQUEST, "Selecione outra conta criada na demonstração.");
-            Person old = person(w, id);
-            Person updated = new Person(id, old.name(), input.role());
+            Person old = manageablePerson(w, id);
+            String name = input.name() == null ? old.name() : clean(input.name(), 55, "Informe um apelido fictício.");
+            Role role = input.role() == null ? old.role() : input.role();
+            credentials.update(w, id, input.email(), input.password());
+            Person updated = new Person(id, name, role);
             w.people.set(w.people.indexOf(old), updated);
-            audit(w, "Perfil alterado", "#" + id + " • " + old.role() + " → " + updated.role());
-            return updated;
+            if (role != old.role()) audit(w, "Perfil alterado", "#" + id + " • " + old.role() + " → " + role);
+            else audit(w, "Conta atualizada", "#" + id);
+            return accountView(w, updated);
+        });
+    }
+
+    @DeleteMapping("/people/{id}")
+    ResponseEntity<Void> deletePerson(@CookieValue(name = SESSION, required = false) String token,
+                                      @PathVariable long id) {
+        return action(token, true, w -> {
+            w.people.remove(manageablePerson(w, id));
+            w.credentials.remove(id);
+            audit(w, "Conta excluída", "#" + id);
+            return ResponseEntity.noContent().build();
         });
     }
 
@@ -392,11 +404,17 @@ class DemoApi {
         Identity signedIn = identity(token);
         if (signedIn == null) throw failure(UNAUTHORIZED, "Entre com seu e-mail e senha.");
         return store.use(token, write, w -> {
-            w.personId = signedIn.account();
+            setActor(w, signedIn.account());
             if (write && w.nextId >= 1200) throw failure(CONFLICT, "Esta demonstração atingiu o limite de registros.");
             expire(w);
             return action.apply(w);
         });
+    }
+
+    private static void setActor(Workspace w, long account) {
+        if (w.people.stream().noneMatch(person -> person.id() == account))
+            throw failure(UNAUTHORIZED, "Conta excluída. Entre com outra conta.");
+        w.personId = account;
     }
 
     private DemoSession sessionInfo(Workspace w) {
@@ -429,9 +447,12 @@ class DemoApi {
         throw failure(FORBIDDEN, "Acesso não autorizado para este perfil.");
     }
 
-    private static Person person(Workspace w, long id) {
+    private static Person manageablePerson(Workspace w, long id) {
+        require(w, ADMINISTRADOR);
+        if (DemoCredentials.ACCOUNTS.containsValue(id) || id == w.personId)
+            throw failure(BAD_REQUEST, "Selecione outra conta criada na demonstração.");
         return w.people.stream().filter(p -> p.id() == id).findFirst()
-            .orElseThrow(() -> failure(NOT_FOUND, "Perfil não encontrado."));
+            .orElseThrow(() -> failure(NOT_FOUND, "Conta não encontrada."));
     }
 
     private static Project project(Workspace w, long id) {

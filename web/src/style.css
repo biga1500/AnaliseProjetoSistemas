@@ -103,6 +103,8 @@ fieldset { border: 0; padding: 0; margin: 0; display: grid; gap: 14px; min-width
 .primary:disabled { background: #e1e9e5; color: #506359; }
 .secondary, .icon-button { color: var(--green); border-color: #bacfc3; background: #fff; }
 .secondary:hover:not(:disabled), .icon-button:hover:not(:disabled) { background: var(--pale); }
+.secondary.danger { color: #872e23; border-color: #e4bdb6; }
+.secondary.danger:hover:not(:disabled) { background: #fdf1ee; }
 .icon-button { min-width: 36px; min-height: 36px; padding: 6px; }
 .whole { width: 100%; }
 .link-button { border: 0; border-radius: 4px; background: none; padding: 6px 0; color: var(--green); font-size: 14px; font-weight: 650; text-align: left; }
@@ -138,6 +140,12 @@ fieldset { border: 0; padding: 0; margin: 0; display: grid; gap: 14px; min-width
 table { width: 100%; border-collapse: collapse; text-align: left; font-size: 14px; }
 th { color: #41574e; background: #ecf3ef; font-size: 13px; white-space: nowrap; }
 th, td { border-bottom: 1px solid var(--line); padding: 10px 9px; }
+.row-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.row-actions button { white-space: nowrap; }
+td .row-actions { min-width: 190px; }
+.account-confirm { margin-top: 16px; padding: 14px; border: 1px solid #e4bdb6; border-radius: 6px; background: #fff8f6; }
+.account-confirm h3 { margin: 0; font-size: 16px; }
+.account-confirm p { margin: 6px 0 12px; }
 .data-list { list-style: none; padding: 0; margin: 12px 0 0; }
 .data-list li { padding: 11px 0; border-bottom: 1px solid var(--line); display: flex; align-items: center; gap: 9px; }
 .data-list li > :first-child:not(svg) { flex: 1; }

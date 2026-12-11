@@ -41,14 +41,27 @@ class DemoCredentials {
     }
 
     void register(Workspace workspace, long id, String emailInput, String password) {
-        String email = normalize(emailInput);
+        save(workspace, id, normalize(emailInput), password, null);
+    }
+
+    void update(Workspace workspace, long id, String emailInput, String password) {
+        if (emailInput == null && (password == null || password.isEmpty())) return;
+        Credential current = workspace.credentials.get(id);
+        String email = emailInput == null && current != null ? current.email() : normalize(emailInput);
+        save(workspace, id, email, password, current);
+    }
+
+    private void save(Workspace workspace, long id, String email, String password, Credential current) {
         if (!email.matches("[a-z0-9][a-z0-9._+-]{0,62}@ppa\\.test"))
             throw new ResponseStatusException(BAD_REQUEST, "Use um e-mail fictício com o domínio @ppa.test.");
-        if (!validPassword(password) || password.length() < 8)
-            throw new ResponseStatusException(BAD_REQUEST, "Use uma senha de 8 a 72 bytes com pelo menos 8 caracteres.");
-        if (ACCOUNTS.containsKey(email) || workspace.credentials.values().stream().anyMatch(c -> c.email().equals(email)))
+        boolean changingPassword = password != null && !password.isEmpty();
+        if ((current == null || changingPassword) && (!validPassword(password) || password.length() < 8))
+            throw new ResponseStatusException(BAD_REQUEST, "Informe uma senha com pelo menos 8 caracteres e no máximo 72 bytes.");
+        if (ACCOUNTS.containsKey(email) || workspace.credentials.entrySet().stream()
+                .anyMatch(entry -> entry.getKey() != id && entry.getValue().email().equals(email)))
             throw new ResponseStatusException(CONFLICT, "Já existe uma conta com esse e-mail.");
-        workspace.credentials.put(id, new Credential(email, encoder.encode(password)));
+        String hash = changingPassword ? encoder.encode(password) : current.hash();
+        workspace.credentials.put(id, new Credential(email, hash));
     }
 
     String emailFor(Workspace workspace, long id) {
