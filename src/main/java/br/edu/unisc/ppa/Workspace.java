@@ -1,10 +1,13 @@
 package br.edu.unisc.ppa;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 final class Workspace {
     enum Role { CIDADAO, EMPRESA, GESTOR, ENGENHARIA, ADMINISTRADOR }
@@ -16,16 +19,18 @@ final class Workspace {
     record Project(long id, String name, boolean active) {}
     record Allocation(long id, Long projectId, BigDecimal amount, Long reversalOf, String reason, Instant at) {}
     record Person(long id, String name, Role role) {}
+    record Credential(String email, String hash) {}
     record Audit(Instant time, String operation, String detail) {}
 
     public long nextId = 100;
-    public long personId = 1;
+    @JsonIgnore long personId;
     public List<Factor> factors = new ArrayList<>();
     public List<Estimate> estimates = new ArrayList<>();
     public List<Payment> payments = new ArrayList<>();
     public List<Project> projects = new ArrayList<>();
     public List<Allocation> allocations = new ArrayList<>();
     public List<Person> people = new ArrayList<>();
+    public Map<Long, Credential> credentials = new HashMap<>();
     public List<Audit> audit = new ArrayList<>();
 
     Person current() {

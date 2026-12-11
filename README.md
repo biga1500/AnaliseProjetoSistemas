@@ -6,13 +6,23 @@ Projeto Integrador da disciplina de Análise e Projeto de Sistemas (UNISC) para 
 
 [Abrir a plataforma](https://plataforma-production-3326180f.up.railway.app).
 
-O seletor de perfil alterna entre Cidadão, Empresa, Gestor, Engenharia e Administrador. O cálculo, as cobranças simuladas, o histórico, os PDFs, os parâmetros, as destinações e os estornos usam a API Spring Boot. A sessão de demonstração é isolada por navegador e persistida em H2 no volume da aplicação. A interface usa React 18, TypeScript e Vite.
+O acesso às áreas restritas usa e-mail e senha. A conta autenticada define as permissões na API Spring Boot. Transparência e Educação Ambiental permanecem públicas. O cálculo, as cobranças simuladas, o histórico, os PDFs, os parâmetros, as destinações e os estornos usam o mesmo ambiente fictício por navegador, persistido em H2. A interface usa React 18, TypeScript e Vite.
 
-Use somente dados fictícios. Os perfis demonstrativos substituem autenticação e cadastro pessoais. O QR simulado não contém uma cobrança bancária, e o pedido de anonimização registra apenas um protocolo de teste. PSP, SMTP, autenticação real, migrações, armazenamento de PDFs e anonimização operacional fazem parte da evolução descrita nas Partes 3 e 4.
+| Perfil | E-mail de demonstração |
+| --- | --- |
+| Cidadão | `cidadao@ppa.test` |
+| Empresa | `empresa@ppa.test` |
+| Gestor | `gestor@ppa.test` |
+| Engenharia | `engenharia@ppa.test` |
+| Administrador | `admin@ppa.test` |
+
+Senha pública das cinco contas de demonstração: `PpaDemo2026!`. Para trocar de perfil na apresentação, saia da conta e entre com outro e-mail no mesmo navegador. A sessão expira após 30 minutos de inatividade. As contas internas criadas pelo Administrador usam e-mail fictício em `@ppa.test` e senha própria, válida no mesmo ambiente de navegador.
+
+Use somente dados fictícios. PIX e protocolo de anonimização são simulados. Cadastro público, recuperação de senha por e-mail, integração bancária, armazenamento operacional de PDFs e anonimização efetiva seguem no escopo proposto nas Partes 3 e 4.
 
 ### Rodar localmente
 
-Com Java 21 e Maven 3.9, rode \`mvn spring-boot:run\` na raiz. Em outro terminal, rode \`npm ci\` e \`npm run dev\` em \`web/\`. Abra o endereço mostrado pelo Vite. Use \`mvn test\` e \`npm run build\` para verificar os dois projetos.
+Com Java 21 e Maven 3.9, rode `mvn spring-boot:run` na raiz. Em outro terminal, rode `npm ci` e `npm run dev` em `web/`. Abra o endereço mostrado pelo Vite. Use `mvn test` e `npm run build` para verificar os dois projetos.
 
 ## Entregas
 
@@ -83,7 +93,7 @@ As Partes 2 a 4 detalham 12 requisitos funcionais, 5 não funcionais, 14 histór
 
 ## Validações pendentes
 
-O patrocinador precisa validar as regras do fundo e os critérios de aptidão dos projetos, o limiar mínimo de agregação pública, a política de retenção, o volume de referência para o ensaio de carga e a escolha do provedor PIX. Os casos de teste aguardam implementação e execução.
+O patrocinador precisa validar as regras do fundo e os critérios de aptidão dos projetos, o limiar mínimo de agregação pública, a política de retenção, o volume de referência para o ensaio de carga e a escolha do provedor PIX. O projeto automatiza verificações de cálculo, vencimento de cobrança e autenticação. A campanha completa da Parte 4 segue pendente.
 
 ## Editar e renderizar
 

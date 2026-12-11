@@ -16,5 +16,6 @@ FROM eclipse-temurin:21-jre
 WORKDIR /app
 COPY --from=backend /app/target/ppa.jar /app/ppa.jar
 ENV JAVA_TOOL_OPTIONS="-XX:MaxRAMPercentage=60"
+ENV PPA_SECURE_COOKIES=true
 EXPOSE 8080
 ENTRYPOINT ["java","-jar","/app/ppa.jar"]

@@ -1,14 +1,15 @@
 import React, { FormEvent, ReactNode, useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import {
-  Activity, BadgeCheck, BookOpen, Calculator, ChartNoAxesCombined, ChevronDown, CircleHelp,
-  ClipboardList, Coins, Copy, Download, Droplets, FileText, Fuel, Globe2, Leaf, Menu,
+  Activity, BadgeCheck, BookOpen, Calculator, ChartNoAxesCombined, CircleHelp,
+  ClipboardList, Coins, Copy, Download, Droplets, Eye, EyeOff, FileText, Fuel, Globe2, Leaf, LogIn, LogOut, Menu,
   Plus, QrCode, Settings2, ShieldCheck, Trees, Users, Wallet, X,
 } from 'lucide-react';
 import './style.css';
 
 type Role = 'CIDADAO' | 'EMPRESA' | 'GESTOR' | 'ENGENHARIA' | 'ADMINISTRADOR';
 type Person = { id: number; name: string; role: Role };
+type Account = Person & { email: string | null };
 type Factor = { id: number; fuel: string; factor: number; price: number; from: string; active: boolean };
 type Session = { person: Person; profiles: Person[]; fuels: Factor[] };
 type Estimate = { id: number; fuel: string; liters: number; co2: number; value: number; created: string };
@@ -24,13 +25,17 @@ type ManagerData = {
   audit: { time: string; operation: string; detail: string }[];
 };
 type PublicData = { collected: number; applied: number; fund: number; projects: { project: string; amount: number }[]; generalOnly: boolean };
-type View = 'calcular' | 'historico' | 'transparencia' | 'educacao' | 'gestao' | 'parametros' | 'usuarios';
+type View = 'login' | 'calcular' | 'historico' | 'transparencia' | 'educacao' | 'gestao' | 'parametros' | 'usuarios';
 const roles: Record<Role, string> = {
   CIDADAO: 'Cidadão', EMPRESA: 'Empresa', GESTOR: 'Gestor',
   ENGENHARIA: 'Engenharia', ADMINISTRADOR: 'Administrador',
 };
 const statuses: Record<Status, string> = { PAGA: 'Pago', PENDENTE: 'Aguardando', EXPIRADA: 'Expirado', CANCELADA: 'Cancelado' };
 const defaultView: Record<Role, View> = { CIDADAO: 'calcular', EMPRESA: 'calcular', GESTOR: 'gestao', ENGENHARIA: 'parametros', ADMINISTRADOR: 'usuarios' };
+const demoEmails: Record<Role, string> = {
+  CIDADAO: 'cidadao@ppa.test', EMPRESA: 'empresa@ppa.test', GESTOR: 'gestor@ppa.test',
+  ENGENHARIA: 'engenharia@ppa.test', ADMINISTRADOR: 'admin@ppa.test',
+};
 const nowYear = new Date().getFullYear();
 const format = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 3 });
 const currency = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
@@ -38,21 +43,27 @@ const formatDate = (value: string) => new Date(value.length === 10 ? value + 'T1
 const asNumber = (value: string) => Number(value.trim().replace(',', '.'));
 
 async function request<T>(path: string, method = 'GET', value?: unknown): Promise<T> {
+  const headers = new Headers();
+  if (method !== 'GET') headers.set('X-PPA-Request', '1');
+  if (value !== undefined) headers.set('Content-Type', 'application/json');
   const response = await fetch('/api' + path, {
     method, body: value === undefined ? undefined : JSON.stringify(value),
-    headers: value === undefined ? undefined : { 'Content-Type': 'application/json' },
+    headers,
     cache: 'no-store',
   });
   if (!response.ok) {
+    if (response.status === 401 && path !== '/session/login') window.dispatchEvent(new Event('ppa-session-ended'));
     const error = await response.json().catch(() => ({}));
     throw new Error(error.detail ?? 'Não foi possível concluir a solicitação. Tente novamente.');
   }
+  if (response.status === 204) return null as T;
   return response.json();
 }
 
 async function download(path: string) {
   const result = await fetch('/api' + path, { cache: 'no-store' });
   if (!result.ok) {
+    if (result.status === 401) window.dispatchEvent(new Event('ppa-session-ended'));
     const error = await result.json().catch(() => ({}));
     throw new Error(error.detail ?? 'Não foi possível baixar o documento.');
   }
@@ -383,10 +394,12 @@ function FactorView() {
   </>;
 }
 
-function AdminView({ refresh }: { refresh: () => Promise<void> }) {
-  const people = useData<Person[]>('/people');
+function AdminView({ activeId }: { activeId: number }) {
+  const people = useData<Account[]>('/people');
   const action = useAction();
   const [name, setName] = useState('');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
   const [role, setRole] = useState<Role>('GESTOR');
   return <>
     <Heading icon={<Users/>} title="Usuários e perfis" detail="Contas fictícias e permissões da demonstração." />
@@ -394,19 +407,24 @@ function AdminView({ refresh }: { refresh: () => Promise<void> }) {
     <Card><h2>Cadastrar perfil interno</h2>
       <form className="form-row" onSubmit={event => {
         event.preventDefault();
-        void action.run(async () => { await request('/people', 'POST', { name, role }); setName(''); people.reload(); await refresh(); });
+        void action.run(async () => {
+          await request('/people', 'POST', { name, role, email, password });
+          setName(''); setEmail(''); setPassword(''); people.reload();
+        });
       }}>
         <Field label="Apelido fictício"><input maxLength={55} required value={name} onChange={e => setName(e.target.value)} placeholder="Ex.: Gestor de teste"/></Field>
+        <Field label="E-mail fictício"><input type="email" autoComplete="off" maxLength={72} required value={email} onChange={e => setEmail(e.target.value)} placeholder="conta@ppa.test"/></Field>
+        <Field label="Senha inicial"><input type="password" autoComplete="new-password" minLength={8} maxLength={72} required value={password} onChange={e => setPassword(e.target.value)}/></Field>
         <Field label="Perfil"><select value={role} onChange={e => setRole(e.target.value as Role)}>{(['GESTOR','ENGENHARIA','ADMINISTRADOR'] as Role[]).map(r => <option key={r} value={r}>{roles[r]}</option>)}</select></Field>
         <button className="primary" disabled={action.busy}><Plus size={17}/>Cadastrar</button>
       </form>
     </Card>
     <Card><h2>Perfis cadastrados</h2>
-      <div className="table-wrap"><table><thead><tr><th>Conta</th><th>Nome</th><th>Perfil</th></tr></thead>
-        <tbody>{people.data?.map(p => <tr key={p.id}><td>#{p.id}</td><td>{p.name}</td><td>{p.id <= 5 ? roles[p.role] :
+      <div className="table-wrap"><table><thead><tr><th>Conta</th><th>Nome</th><th>E-mail</th><th>Perfil</th></tr></thead>
+        <tbody>{people.data?.map(p => <tr key={p.id}><td>#{p.id}</td><td>{p.name}</td><td>{p.email ?? 'Sem credenciais'}</td><td>{p.id <= 5 || p.id === activeId ? roles[p.role] :
           <select aria-label={'Perfil de ' + p.name} disabled={action.busy} value={p.role} onChange={e => {
             const selected = e.target.value;
-            void action.run(async () => { await request('/people/' + p.id, 'PATCH', { role: selected }); people.reload(); await refresh(); });
+            void action.run(async () => { await request('/people/' + p.id, 'PATCH', { role: selected }); people.reload(); });
           }}>{Object.entries(roles).map(([value,label]) => <option key={value} value={value}>{label}</option>)}</select>}</td></tr>)}</tbody>
       </table></div>
     </Card>
@@ -477,29 +495,83 @@ function Education() {
   </>;
 }
 
+function LoginView({ onLogin }: { onLogin: (session: Session) => void }) {
+  const action = useAction();
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
+  return <>
+    <Heading icon={<ShieldCheck/>} title="Entrar na plataforma"/>
+    <div className="login-layout">
+      <Card className="login-card">
+        <h2>Área restrita</h2>
+        <form className="stack" onSubmit={event => {
+          event.preventDefault();
+          void action.run(async () => {
+            const session = await request<Session>('/session/login', 'POST', { email, password });
+            onLogin(session);
+          });
+        }}>
+          <Notice error={action.error}/>
+          <Field label="E-mail">
+            <input type="email" autoComplete="username" required maxLength={100} value={email}
+              onChange={e => setEmail(e.target.value)} placeholder="conta@ppa.test"/>
+          </Field>
+          <div className="field">
+            <label htmlFor="login-password">Senha</label>
+            <div className="password-box">
+              <input id="login-password" type={showPassword ? 'text' : 'password'} autoComplete="current-password"
+                maxLength={72} required value={password} onChange={e => setPassword(e.target.value)}/>
+              <button type="button" className="icon-button" title={showPassword ? 'Ocultar senha' : 'Mostrar senha'}
+                aria-label={showPassword ? 'Ocultar senha' : 'Mostrar senha'} onClick={() => setShowPassword(!showPassword)}>
+                {showPassword ? <EyeOff size={17}/> : <Eye size={17}/>}
+              </button>
+            </div>
+          </div>
+          <button className="primary" disabled={action.busy}><LogIn size={17}/>{action.busy ? 'Entrando…' : 'Entrar'}</button>
+        </form>
+      </Card>
+      <Card className="demo-accounts">
+        <h2>Contas de demonstração</h2>
+        <ul className="data-list">{(Object.keys(roles) as Role[]).map(role => <li key={role}>
+          <span>{roles[role]}</span>
+          <button className="link-button" type="button" onClick={() => {
+            setEmail(demoEmails[role]); setPassword(''); action.setError('');
+          }} aria-label={'Usar e-mail de ' + roles[role]}>{demoEmails[role]}</button>
+        </li>)}</ul>
+        <p className="demo-password">Senha das contas de demonstração <code>PpaDemo2026!</code></p>
+      </Card>
+    </div>
+  </>;
+}
+
 function App() {
-  const [session, setSession] = useState<Session>();
+  const [session, setSession] = useState<Session | null>();
   const [error, setError] = useState('');
-  const [view, setView] = useState<View>('calcular');
+  const [view, setView] = useState<View>('login');
   const [menu, setMenu] = useState(false);
   const [opening, setOpening] = useState<HistoryRow | null>(null);
   const action = useAction();
-  async function refresh() {
-    const updated = await request<Session>('/session');
-    setSession(updated);
-  }
   useEffect(() => {
     let live = true;
-    request<Session>('/session').then(updated => {
-      if (live) { setSession(updated); setView(defaultView[updated.person.role]); }
-    }).catch(e => { if (live) setError(e.message); });
-    return () => { live = false; };
+    const ended = () => { setSession(null); setOpening(null); setView('login'); };
+    window.addEventListener('ppa-session-ended', ended);
+    request<Session | null>('/session').then(updated => {
+      if (live) { setSession(updated); if (updated) setView(defaultView[updated.person.role]); }
+    }).catch(e => { if (live) { setError(e.message); setSession(null); } });
+    return () => { live = false; window.removeEventListener('ppa-session-ended', ended); };
   }, []);
   function go(to: View) { setOpening(null); setView(to); setMenu(false); window.scrollTo(0, 0); }
-  function changeProfile(id: number) {
+  function signedIn(updated: Session) {
+    setError('');
+    setSession(updated);
+    go(defaultView[updated.person.role]);
+  }
+  function logout() {
     void action.run(async () => {
-      const updated = await request<Session>('/session/profile/' + id, 'POST');
-      setSession(updated); go(defaultView[updated.person.role]);
+      await request('/session/logout', 'POST');
+      setSession(null);
+      go('login');
     });
   }
   const role = session?.person.role;
@@ -510,14 +582,16 @@ function App() {
       <button className="icon-button menu-toggle" aria-label={menu ? 'Fechar menu' : 'Abrir menu'} aria-expanded={menu} onClick={() => setMenu(!menu)}>{menu ? <X/> : <Menu/>}</button>
       <div className="brand"><div className="brand-mark"><Leaf size={23}/></div><div><strong>Preservação Ambiental</strong><span>Santa Cruz do Sul · RS</span></div></div>
       <div className="top-right"><span className="demo-badge">Demonstração</span>
-        {session && <label className="profile"><span>Perfil</span><select aria-label="Perfil de demonstração" disabled={action.busy} value={session.person.id} onChange={e => changeProfile(Number(e.target.value))}>
-          {session.profiles.map(p => <option key={p.id} value={p.id}>{p.id <= 5 ? roles[p.role] : p.name + ' · ' + roles[p.role]}</option>)}
-        </select><ChevronDown size={15}/></label>}</div>
+        {session && <div className="signed-in">
+          <span className="role-name">{roles[session.person.role]}</span>
+          <button className="icon-button logout" title="Sair da conta" aria-label="Sair da conta" disabled={action.busy} onClick={logout}><LogOut size={17}/></button>
+        </div>}</div>
     </header>
     <div className="layout">
       <aside className={'sidebar ' + (menu ? 'opened' : '')}>
         <nav aria-label="Navegação principal">
           <div className="nav-label">Área da plataforma</div>
+          {!role && nav('login','Entrar',<LogIn size={19}/>)}
           {(role === 'CIDADAO' || role === 'EMPRESA') && <>
             {nav('calcular','Calcular emissões',<Calculator size={19}/>)}
             {nav('historico','Meu histórico',<ClipboardList size={19}/>)}
@@ -533,13 +607,14 @@ function App() {
       </aside>
       <main>
         <Notice error={error || action.error}/>
-        {!session && !error && <Empty>Carregando demonstração…</Empty>}
-        {session && <div className="workspace" key={session.person.id + ':' + view}>
-          {view === 'calcular' && <CalculatorView fuels={session.fuels} opening={opening} history={() => go('historico')}/>}
-          {view === 'historico' && <HistoryView open={row => { setOpening(row); setView('calcular'); window.scrollTo(0,0); }}/>}
-          {view === 'gestao' && <ManagerView session={session}/>}
-          {view === 'parametros' && <FactorView/>}
-          {view === 'usuarios' && <AdminView refresh={refresh}/>}
+        {session === undefined && view === 'login' ? <Empty>Carregando demonstração…</Empty> :
+        <div className="workspace" key={(session?.person.id ?? 'public') + ':' + view}>
+          {view === 'login' && <LoginView onLogin={signedIn}/>}
+          {session && view === 'calcular' && <CalculatorView fuels={session.fuels} opening={opening} history={() => go('historico')}/>}
+          {session && view === 'historico' && <HistoryView open={row => { setOpening(row); setView('calcular'); window.scrollTo(0,0); }}/>}
+          {session && view === 'gestao' && <ManagerView session={session}/>}
+          {session && view === 'parametros' && <FactorView/>}
+          {session && view === 'usuarios' && <AdminView activeId={session.person.id}/>}
           {view === 'transparencia' && <Transparency/>}
           {view === 'educacao' && <Education/>}
         </div>}

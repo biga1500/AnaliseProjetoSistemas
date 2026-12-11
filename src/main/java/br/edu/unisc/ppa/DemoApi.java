@@ -7,6 +7,7 @@ import static org.springframework.http.HttpStatus.*;
 import br.edu.unisc.ppa.Workspace.*;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import jakarta.servlet.http.HttpSession;
 import java.math.BigDecimal;
 import java.text.NumberFormat;
 import java.time.Clock;
@@ -30,16 +31,24 @@ import org.springframework.web.server.ResponseStatusException;
 @RequestMapping("/api")
 class DemoApi {
     private static final String SESSION = "ppa_demo";
+    private static final String IDENTITY = "ppa.identity";
     private static final BigDecimal MAX_VOLUME = new BigDecimal("100000");
     private static final BigDecimal MAX_PRICE = new BigDecimal("1000");
     private static final BigDecimal ZERO = BigDecimal.ZERO;
     private static final ZoneId LOCAL_ZONE = ZoneId.of("America/Sao_Paulo");
     private final WorkspaceStore store;
     private final Clock clock;
+    private final DemoCredentials credentials;
+    private final LoginAttempts attempts;
+    private final HttpServletRequest request;
 
-    DemoApi(WorkspaceStore store, Clock clock) {
+    DemoApi(WorkspaceStore store, Clock clock, DemoCredentials credentials, LoginAttempts attempts,
+            HttpServletRequest request) {
         this.store = store;
         this.clock = clock;
+        this.credentials = credentials;
+        this.attempts = attempts;
+        this.request = request;
     }
 
     record Consumption(String fuel, BigDecimal liters) {}
@@ -48,7 +57,10 @@ class DemoApi {
     record ProjectUpdate(boolean active) {}
     record AllocationInput(Long projectId, BigDecimal amount) {}
     record Reversal(String reason) {}
-    record PersonInput(String name, Role role) {}
+    record Login(String email, String password) {}
+    record Identity(String workspace, long account) {}
+    record PersonInput(String name, Role role, String email, String password) {}
+    record AccountView(long id, String name, Role role, String email) {}
     record RoleInput(Role role) {}
     record HistoryRow(Estimate estimate, Payment payment) {}
     record DemoSession(Person person, List<Person> profiles, List<Factor> fuels) {}
@@ -63,28 +75,59 @@ class DemoApi {
     }
 
     @GetMapping("/session")
-    DemoSession session(@CookieValue(name = SESSION, required = false) String token,
-                        HttpServletRequest request, HttpServletResponse response) {
+    ResponseEntity<DemoSession> session(@CookieValue(name = SESSION, required = false) String token) {
+        if (identity(token) == null || !store.exists(token)) return ResponseEntity.noContent().build();
+        return ResponseEntity.ok(action(token, false, this::sessionInfo));
+    }
+
+    @PostMapping("/session/login")
+    DemoSession login(@CookieValue(name = SESSION, required = false) String token,
+                      @RequestBody Login input, HttpServletResponse response) {
+        String email = DemoCredentials.normalize(input.email());
+        if (email.isEmpty() || email.length() > 100 || !DemoCredentials.validPassword(input.password()))
+            throw failure(UNAUTHORIZED, "E-mail ou senha incorretos.");
+
+        boolean hasWorkspace = store.exists(token);
+        Long account = attempts.attempt(request.getRemoteAddr(), email, () -> hasWorkspace
+            ? store.use(token, false, w -> credentials.authenticate(w, email, input.password()))
+            : credentials.authenticate(null, email, input.password()));
+        if (account == null) throw failure(UNAUTHORIZED, "E-mail ou senha incorretos.");
+
         String id = token;
-        if (!store.exists(id)) {
+        if (!hasWorkspace) {
             id = store.create();
             response.addHeader(HttpHeaders.SET_COOKIE, ResponseCookie.from(SESSION, id)
                 .httpOnly(true).secure(request.isSecure()).sameSite("Lax").path("/").maxAge(7 * 24 * 3600).build().toString());
         }
-        return store.use(id, false, this::sessionInfo);
-    }
-
-    @PostMapping("/session/profile/{personId}")
-    DemoSession profile(@CookieValue(SESSION) String token, @PathVariable long personId) {
-        return action(token, true, w -> {
-            person(w, personId);
-            w.personId = personId;
+        DemoSession result = store.use(id, false, w -> {
+            w.personId = account;
             return sessionInfo(w);
         });
+        invalidateLogin();
+        request.getSession(true).setAttribute(IDENTITY, new Identity(id, account));
+        return result;
+    }
+
+    @PostMapping("/session/logout")
+    ResponseEntity<Void> logout() {
+        invalidateLogin();
+        return ResponseEntity.noContent().build();
+    }
+
+    private void invalidateLogin() {
+        HttpSession session = request.getSession(false);
+        if (session != null) session.invalidate();
+    }
+
+    private Identity identity(String token) {
+        HttpSession session = request.getSession(false);
+        if (session != null && session.getAttribute(IDENTITY) instanceof Identity signedIn
+                && signedIn.workspace().equals(token)) return signedIn;
+        return null;
     }
 
     @PostMapping("/estimates")
-    Estimate estimate(@CookieValue(SESSION) String token, @RequestBody Consumption input) {
+    Estimate estimate(@CookieValue(name = SESSION, required = false) String token, @RequestBody Consumption input) {
         return action(token, true, w -> {
             require(w, CIDADAO, EMPRESA);
             BigDecimal liters = number(input.liters(), MAX_VOLUME, 3, "Informe um volume entre 0,001 e 100.000 litros.");
@@ -99,7 +142,7 @@ class DemoApi {
     }
 
     @PostMapping("/estimates/{id}/payment")
-    Payment charge(@CookieValue(SESSION) String token, @PathVariable long id) {
+    Payment charge(@CookieValue(name = SESSION, required = false) String token, @PathVariable long id) {
         return action(token, true, w -> {
             Estimate estimate = own(w, id);
             if (estimate.value().signum() == 0) throw failure(BAD_REQUEST, "A estimativa ficou abaixo do valor mínimo de R$ 0,01.");
@@ -115,7 +158,7 @@ class DemoApi {
     }
 
     @GetMapping(value = "/payments/{id}/qr", produces = MediaType.IMAGE_PNG_VALUE)
-    byte[] qr(@CookieValue(SESSION) String token, @PathVariable long id) {
+    byte[] qr(@CookieValue(name = SESSION, required = false) String token, @PathVariable long id) {
         return action(token, false, w -> {
             Payment payment = payment(w, id);
             own(w, payment.estimateId());
@@ -125,7 +168,7 @@ class DemoApi {
     }
 
     @PostMapping("/payments/{id}/{operation:confirm|cancel}")
-    Payment changePayment(@CookieValue(SESSION) String token, @PathVariable long id, @PathVariable String operation) {
+    Payment changePayment(@CookieValue(name = SESSION, required = false) String token, @PathVariable long id, @PathVariable String operation) {
         return action(token, true, w -> {
             Payment payment = payment(w, id);
             own(w, payment.estimateId());
@@ -143,7 +186,7 @@ class DemoApi {
     }
 
     @GetMapping("/history")
-    List<HistoryRow> history(@CookieValue(SESSION) String token) {
+    List<HistoryRow> history(@CookieValue(name = SESSION, required = false) String token) {
         return action(token, false, w -> {
             require(w, CIDADAO, EMPRESA);
             return w.estimates.reversed().stream().filter(e -> e.owner() == w.personId)
@@ -152,7 +195,7 @@ class DemoApi {
     }
 
     @PostMapping("/privacy")
-    Map<String, Long> privacy(@CookieValue(SESSION) String token) {
+    Map<String, Long> privacy(@CookieValue(name = SESSION, required = false) String token) {
         return action(token, true, w -> {
             require(w, CIDADAO, EMPRESA);
             long id = w.id();
@@ -162,7 +205,7 @@ class DemoApi {
     }
 
     @GetMapping("/payments/{id}/receipt")
-    ResponseEntity<byte[]> receipt(@CookieValue(SESSION) String token, @PathVariable long id) {
+    ResponseEntity<byte[]> receipt(@CookieValue(name = SESSION, required = false) String token, @PathVariable long id) {
         return action(token, false, w -> {
             Payment payment = payment(w, id);
             Estimate estimate = own(w, payment.estimateId());
@@ -175,7 +218,7 @@ class DemoApi {
     }
 
     @GetMapping("/declarations/{year}")
-    ResponseEntity<byte[]> declaration(@CookieValue(SESSION) String token, @PathVariable int year) {
+    ResponseEntity<byte[]> declaration(@CookieValue(name = SESSION, required = false) String token, @PathVariable int year) {
         return action(token, false, w -> {
             require(w, CIDADAO, EMPRESA);
             var paid = paidEstimates(w, w.personId, null, null).stream()
@@ -192,12 +235,12 @@ class DemoApi {
     }
 
     @GetMapping("/factors")
-    List<Factor> factors(@CookieValue(SESSION) String token) {
+    List<Factor> factors(@CookieValue(name = SESSION, required = false) String token) {
         return action(token, false, w -> { require(w, ENGENHARIA); return w.factors.reversed(); });
     }
 
     @PostMapping("/factors")
-    Factor newFactor(@CookieValue(SESSION) String token, @RequestBody FactorInput input) {
+    Factor newFactor(@CookieValue(name = SESSION, required = false) String token, @RequestBody FactorInput input) {
         return action(token, true, w -> {
             require(w, ENGENHARIA);
             String fuel = clean(input.fuel(), 45, "Informe o combustível.");
@@ -217,7 +260,7 @@ class DemoApi {
     }
 
     @GetMapping("/manager")
-    ManagerData manager(@CookieValue(SESSION) String token, @RequestParam(required = false) String fuel,
+    ManagerData manager(@CookieValue(name = SESSION, required = false) String token, @RequestParam(required = false) String fuel,
                         @RequestParam(required = false) Integer year, @RequestParam(required = false) Long payer,
                         @RequestParam(required = false) Long projectId) {
         return action(token, false, w -> {
@@ -232,7 +275,7 @@ class DemoApi {
     }
 
     @PostMapping("/projects")
-    Project addProject(@CookieValue(SESSION) String token, @RequestBody NewProject input) {
+    Project addProject(@CookieValue(name = SESSION, required = false) String token, @RequestBody NewProject input) {
         return action(token, true, w -> {
             require(w, GESTOR);
             String name = clean(input.name(), 70, "Informe o nome do projeto.");
@@ -245,7 +288,7 @@ class DemoApi {
     }
 
     @PatchMapping("/projects/{id}")
-    Project updateProject(@CookieValue(SESSION) String token, @PathVariable long id, @RequestBody ProjectUpdate input) {
+    Project updateProject(@CookieValue(name = SESSION, required = false) String token, @PathVariable long id, @RequestBody ProjectUpdate input) {
         return action(token, true, w -> {
             require(w, GESTOR);
             Project project = project(w, id);
@@ -257,7 +300,7 @@ class DemoApi {
     }
 
     @PostMapping("/allocations")
-    Allocation allocate(@CookieValue(SESSION) String token, @RequestBody AllocationInput input) {
+    Allocation allocate(@CookieValue(name = SESSION, required = false) String token, @RequestBody AllocationInput input) {
         return action(token, true, w -> {
             require(w, GESTOR);
             BigDecimal value = number(input.amount(), new BigDecimal("1000000000"), 2, "Informe um valor positivo com até duas casas decimais.");
@@ -272,7 +315,7 @@ class DemoApi {
     }
 
     @PostMapping("/allocations/{id}/reverse")
-    Allocation reverse(@CookieValue(SESSION) String token, @PathVariable long id, @RequestBody Reversal input) {
+    Allocation reverse(@CookieValue(name = SESSION, required = false) String token, @PathVariable long id, @RequestBody Reversal input) {
         return action(token, true, w -> {
             require(w, GESTOR);
             String reason = clean(input.reason(), 160, "Informe o motivo do estorno.");
@@ -287,8 +330,13 @@ class DemoApi {
     }
 
     @GetMapping("/public")
-    PublicData transparency(@CookieValue(SESSION) String token, @RequestParam(required = false) Integer year) {
-        return action(token, false, w -> {
+    PublicData transparency(@CookieValue(name = SESSION, required = false) String token,
+                            @RequestParam(required = false) Integer year) {
+        if (!store.exists(token)) return publicData(Workspace.sample(), year);
+        return store.use(token, false, w -> publicData(w, year));
+    }
+
+    private PublicData publicData(Workspace w, Integer year) {
             var paid = paidEstimates(w, null, null, year);
             boolean restricted = year != null && paid.stream().map(r -> r.estimate().owner()).distinct().count() < 3;
             if (restricted) {
@@ -301,33 +349,37 @@ class DemoApi {
                 allocated(allocations.stream().filter(a -> Objects.equals(a.projectId(), p.id())).toList()))).toList();
             return new PublicData(sum(paid, Estimate::value), allocated(allocations),
                 allocated(allocations.stream().filter(a -> a.projectId() == null).toList()), projects, false);
-        });
     }
 
     @GetMapping("/people")
-    List<Person> people(@CookieValue(SESSION) String token) {
-        return action(token, false, w -> { require(w, ADMINISTRADOR); return w.people; });
+    List<AccountView> people(@CookieValue(name = SESSION, required = false) String token) {
+        return action(token, false, w -> {
+            require(w, ADMINISTRADOR);
+            return w.people.stream().map(p -> accountView(w, p)).toList();
+        });
     }
 
     @PostMapping("/people")
-    Person addPerson(@CookieValue(SESSION) String token, @RequestBody PersonInput input) {
+    AccountView addPerson(@CookieValue(name = SESSION, required = false) String token, @RequestBody PersonInput input) {
         return action(token, true, w -> {
             require(w, ADMINISTRADOR);
             if (input.role() != GESTOR && input.role() != ENGENHARIA && input.role() != ADMINISTRADOR)
                 throw failure(BAD_REQUEST, "Escolha um perfil interno.");
             String name = clean(input.name(), 55, "Informe um apelido fictício.");
             Person person = new Person(w.id(), name, input.role());
+            credentials.register(w, person.id(), input.email(), input.password());
             w.people.add(person);
             audit(w, "Perfil de demonstração cadastrado", "#" + person.id());
-            return person;
+            return accountView(w, person);
         });
     }
 
     @PatchMapping("/people/{id}")
-    Person changeRole(@CookieValue(SESSION) String token, @PathVariable long id, @RequestBody RoleInput input) {
+    Person changeRole(@CookieValue(name = SESSION, required = false) String token, @PathVariable long id, @RequestBody RoleInput input) {
         return action(token, true, w -> {
             require(w, ADMINISTRADOR);
-            if (id <= 5 || input.role() == null) throw failure(BAD_REQUEST, "Selecione um perfil cadastrado na demonstração.");
+            if (id <= 5 || id == w.personId || input.role() == null)
+                throw failure(BAD_REQUEST, "Selecione outra conta criada na demonstração.");
             Person old = person(w, id);
             Person updated = new Person(id, old.name(), input.role());
             w.people.set(w.people.indexOf(old), updated);
@@ -337,8 +389,10 @@ class DemoApi {
     }
 
     private <T> T action(String token, boolean write, Function<Workspace, T> action) {
-        if (!store.exists(token)) throw failure(UNAUTHORIZED, "Sessão expirada. Recarregue a página.");
+        Identity signedIn = identity(token);
+        if (signedIn == null) throw failure(UNAUTHORIZED, "Entre com seu e-mail e senha.");
         return store.use(token, write, w -> {
+            w.personId = signedIn.account();
             if (write && w.nextId >= 1200) throw failure(CONFLICT, "Esta demonstração atingiu o limite de registros.");
             expire(w);
             return action.apply(w);
@@ -346,7 +400,16 @@ class DemoApi {
     }
 
     private DemoSession sessionInfo(Workspace w) {
-        return new DemoSession(w.current(), w.people, currentFactors(w));
+        Person actor = w.current();
+        List<Person> pagadores = actor.role() == GESTOR
+            ? w.people.stream().filter(p -> p.role() == CIDADAO || p.role() == EMPRESA)
+                .map(p -> new Person(p.id(), "Conta #" + p.id(), p.role())).toList()
+            : List.of();
+        return new DemoSession(actor, pagadores, currentFactors(w));
+    }
+
+    private AccountView accountView(Workspace w, Person person) {
+        return new AccountView(person.id(), person.name(), person.role(), credentials.emailFor(w, person.id()));
     }
 
     private LocalDate today() {

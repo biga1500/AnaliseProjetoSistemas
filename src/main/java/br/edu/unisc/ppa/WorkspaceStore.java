@@ -6,9 +6,12 @@ import jakarta.annotation.PostConstruct;
 import java.time.Clock;
 import java.util.UUID;
 import java.util.function.Function;
+import org.springframework.dao.EmptyResultDataAccessException;
+import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
 
 @Repository
 class WorkspaceStore {
@@ -51,8 +54,8 @@ class WorkspaceStore {
     @Transactional
     <T> T use(String id, boolean write, Function<Workspace, T> action) {
         String lookup = "SELECT contents FROM workspaces WHERE workspace_id = ?";
-        String contents = db.queryForObject(write ? lookup + " FOR UPDATE" : lookup, String.class, id);
         try {
+            String contents = db.queryForObject(write ? lookup + " FOR UPDATE" : lookup, String.class, id);
             Workspace state = json.readValue(contents, Workspace.class);
             T result = action.apply(state);
             if (write) {
@@ -60,6 +63,8 @@ class WorkspaceStore {
                     encode(state), clock.instant().getEpochSecond(), id);
             }
             return result;
+        } catch (EmptyResultDataAccessException e) {
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Sessão expirada. Entre novamente.", e);
         } catch (JsonProcessingException e) {
             throw new IllegalStateException("Falha ao ler dados de demonstração.", e);
         }
