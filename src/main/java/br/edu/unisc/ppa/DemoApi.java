@@ -364,11 +364,11 @@ class DemoApi {
             require(w, ADMINISTRADOR);
             if (input.role() != GESTOR && input.role() != ENGENHARIA && input.role() != ADMINISTRADOR)
                 throw failure(BAD_REQUEST, "Escolha um perfil interno.");
-            String name = clean(input.name(), 55, "Informe um apelido fictício.");
+            String name = clean(input.name(), 55, "Informe o nome da conta.");
             Person person = new Person(w.id(), name, input.role());
             credentials.register(w, person.id(), input.email(), input.password());
             w.people.add(person);
-            audit(w, "Perfil de demonstração cadastrado", "#" + person.id());
+            audit(w, "Conta cadastrada", "#" + person.id());
             return accountView(w, person);
         });
     }
@@ -378,7 +378,7 @@ class DemoApi {
                              @PathVariable long id, @RequestBody PersonInput input) {
         return action(token, true, w -> {
             Person old = manageablePerson(w, id);
-            String name = input.name() == null ? old.name() : clean(input.name(), 55, "Informe um apelido fictício.");
+            String name = input.name() == null ? old.name() : clean(input.name(), 55, "Informe o nome da conta.");
             Role role = input.role() == null ? old.role() : input.role();
             credentials.update(w, id, input.email(), input.password());
             Person updated = new Person(id, name, role);
@@ -405,7 +405,7 @@ class DemoApi {
         if (signedIn == null) throw failure(UNAUTHORIZED, "Entre com seu e-mail e senha.");
         return store.use(token, write, w -> {
             setActor(w, signedIn.account());
-            if (write && w.nextId >= 1200) throw failure(CONFLICT, "Esta demonstração atingiu o limite de registros.");
+            if (write && w.nextId >= 1200) throw failure(CONFLICT, "O limite de registros foi atingido.");
             expire(w);
             return action.apply(w);
         });
@@ -450,7 +450,7 @@ class DemoApi {
     private static Person manageablePerson(Workspace w, long id) {
         require(w, ADMINISTRADOR);
         if (DemoCredentials.ACCOUNTS.containsValue(id) || id == w.personId)
-            throw failure(BAD_REQUEST, "Selecione outra conta criada na demonstração.");
+            throw failure(BAD_REQUEST, "Selecione outra conta cadastrada.");
         return w.people.stream().filter(p -> p.id() == id).findFirst()
             .orElseThrow(() -> failure(NOT_FOUND, "Conta não encontrada."));
     }
@@ -502,7 +502,7 @@ class DemoApi {
     }
 
     private void audit(Workspace w, String event, String detail) {
-        if (w.audit.size() == 3000) throw failure(CONFLICT, "O limite da trilha de demonstração foi atingido.");
+        if (w.audit.size() == 3000) throw failure(CONFLICT, "O limite da trilha de auditoria foi atingido.");
         w.audit.add(new Audit(clock.instant(), event, detail));
     }
 

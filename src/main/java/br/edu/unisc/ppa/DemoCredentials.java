@@ -53,7 +53,7 @@ class DemoCredentials {
 
     private void save(Workspace workspace, long id, String email, String password, Credential current) {
         if (!email.matches("[a-z0-9][a-z0-9._+-]{0,62}@ppa\\.test"))
-            throw new ResponseStatusException(BAD_REQUEST, "Use um e-mail fictício com o domínio @ppa.test.");
+            throw new ResponseStatusException(BAD_REQUEST, "Use um e-mail com o domínio @ppa.test.");
         boolean changingPassword = password != null && !password.isEmpty();
         if ((current == null || changingPassword) && (!validPassword(password) || password.length() < 8))
             throw new ResponseStatusException(BAD_REQUEST, "Informe uma senha com pelo menos 8 caracteres e no máximo 72 bytes.");

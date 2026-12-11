@@ -1,7 +1,7 @@
 import React, { FormEvent, ReactNode, useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import {
-  Activity, BadgeCheck, BookOpen, Calculator, ChartNoAxesCombined, CircleHelp,
+  Activity, BadgeCheck, BookOpen, Calculator, ChartNoAxesCombined,
   ClipboardList, Coins, Copy, Download, Droplets, Eye, EyeOff, FileText, Fuel, Globe2, Leaf, LogIn, LogOut, Menu,
   Pencil, Plus, QrCode, Save, Settings2, ShieldCheck, Trash2, Trees, Users, Wallet, X,
 } from 'lucide-react';
@@ -32,10 +32,6 @@ const roles: Record<Role, string> = {
 };
 const statuses: Record<Status, string> = { PAGA: 'Pago', PENDENTE: 'Aguardando', EXPIRADA: 'Expirado', CANCELADA: 'Cancelado' };
 const defaultView: Record<Role, View> = { CIDADAO: 'calcular', EMPRESA: 'calcular', GESTOR: 'gestao', ENGENHARIA: 'parametros', ADMINISTRADOR: 'usuarios' };
-const demoEmails: Record<Role, string> = {
-  CIDADAO: 'cidadao@ppa.test', EMPRESA: 'empresa@ppa.test', GESTOR: 'gestor@ppa.test',
-  ENGENHARIA: 'engenharia@ppa.test', ADMINISTRADOR: 'admin@ppa.test',
-};
 const nowYear = new Date().getFullYear();
 const format = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 3 });
 const currency = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
@@ -202,7 +198,7 @@ function CalculatorView({ fuels, opening, history }: { fuels: Factor[]; opening:
     {payment && <Card className="payment-box">
       <div className="card-title"><div className="tile-icon"><QrCode size={19}/></div><div><h2>Cobrança simulada</h2><p>Referência #{payment.id}</p></div><Tag status={status ?? payment.status}/></div>
       {status === 'PENDENTE' && <div className="payment-body">
-        <img src={'/api/payments/' + payment.id + '/qr'} width="146" height="146" alt="QR da cobrança de demonstração" />
+        <img src={'/api/payments/' + payment.id + '/qr'} width="146" height="146" alt="QR da cobrança simulada" />
         <div className="stack"><strong>Expira em {Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, '0')}</strong>
           <div className="pay-code"><code>{payment.code}</code><button className="icon-button" title="Copiar código" aria-label="Copiar código" onClick={() => void action.run(async () => { await navigator.clipboard.writeText(payment.code); setCopied(true); })}><Copy size={17}/></button></div>
           {copied && <span className="subtle" role="status">Código copiado</span>}
@@ -212,7 +208,6 @@ function CalculatorView({ fuels, opening, history }: { fuels: Factor[]; opening:
       {status === 'EXPIRADA' && <button className="primary" disabled={action.busy} onClick={generate}>Gerar novo código</button>}
       {status === 'PAGA' && <button className="primary" disabled={action.busy} onClick={() => void action.run(() => download('/payments/' + payment.id + '/receipt'))}><Download size={17}/>Baixar comprovante</button>}
     </Card>}
-    <div className="info-line"><CircleHelp size={17}/><span>Compensação voluntária · Ambiente acadêmico com valores fictícios</span></div>
   </>;
 }
 
@@ -229,7 +224,7 @@ function HistoryView({ open }: { open: (row: HistoryRow) => void }) {
     (status === 'ESTIMATIVA' && !row.payment)) && (!start || row.estimate.created.slice(0, 10) >= start)
     && (!end || row.estimate.created.slice(0, 10) <= end));
   return <>
-    <Heading icon={<ClipboardList />} title="Meu histórico" detail="Estimativas, pagamentos e documentos da conta de demonstração." />
+    <Heading icon={<ClipboardList />} title="Meu histórico" detail="Estimativas, pagamentos e documentos da sua conta." />
     <Notice error={data.error || action.error} />
     <Card>
       <div className="section-head"><h2>Registros de consumo</h2><span className="subtle">{rows?.length ?? 0} registros</span></div>
@@ -253,7 +248,7 @@ function HistoryView({ open }: { open: (row: HistoryRow) => void }) {
         <Field label="Ano"><input type="number" min="2026" max={nowYear} value={year} onChange={e => setYear(e.target.value)}/></Field>
         <button className="secondary" disabled={action.busy || !year} onClick={() => void action.run(() => download('/declarations/' + year))}><Download size={17}/>Emitir PDF</button>
       </div></Card>
-      <Card><h2>Privacidade</h2>{protocol ? <Notice>Protocolo de demonstração #{protocol}</Notice> :
+      <Card><h2>Privacidade</h2>{protocol ? <Notice>Protocolo simulado #{protocol}</Notice> :
         privacy ? <div className="actions form-row"><button className="secondary" disabled={action.busy} onClick={() => void action.run(async () => setProtocol((await request<{protocol:number}>('/privacy', 'POST')).protocol))}>Confirmar pedido simulado</button><button className="link-button" onClick={() => setPrivacy(false)}>Voltar</button></div>
           : <div className="form-row"><button className="secondary" onClick={() => setPrivacy(true)}><ShieldCheck size={17}/>Solicitar anonimização</button></div>}</Card>
     </div>
@@ -304,7 +299,7 @@ function ManagerView({ session }: { session: Session }) {
         <form className="form-row" onSubmit={event => submit(event, async () => {
           await request('/projects', 'POST', { name: project }); setProject('');
         })}>
-          <Field label="Nome fictício do projeto"><input value={project} onChange={e => setProject(e.target.value)} maxLength={70} required placeholder="Ex.: Restauração de nascentes"/></Field>
+          <Field label="Nome do projeto"><input value={project} onChange={e => setProject(e.target.value)} maxLength={70} required placeholder="Ex.: Restauração de nascentes"/></Field>
           <button className="secondary" disabled={action.busy} title="Cadastrar projeto" aria-label="Cadastrar projeto"><Plus size={19}/></button>
         </form>
         <ul className="data-list">{projects.map(p => <li key={p.id}><span>{p.name}</span>
@@ -450,12 +445,12 @@ function AdminView({ activeId }: { activeId: number }) {
   }
 
   return <>
-    <Heading icon={<Users/>} title="Usuários e perfis" detail="Contas fictícias e permissões da demonstração." />
+    <Heading icon={<Users/>} title="Usuários e perfis" detail="Gerencie as contas e permissões de acesso." />
     <Card><h2>{editing ? 'Editar usuário' : 'Cadastrar perfil interno'}</h2>
       {deleting === null && <Notice error={action.error}>{message}</Notice>}
       <form className="form-row" onSubmit={save}>
-        <Field label="Apelido fictício"><input ref={nameInput} maxLength={55} required value={name} onChange={e => setName(e.target.value)} placeholder="Ex.: Gestor de teste"/></Field>
-        <Field label="E-mail fictício"><input type="email" autoComplete="off" maxLength={72} required value={email} onChange={e => setEmail(e.target.value)} placeholder="conta@ppa.test"/></Field>
+        <Field label="Nome"><input ref={nameInput} maxLength={55} required value={name} onChange={e => setName(e.target.value)}/></Field>
+        <Field label="E-mail"><input type="email" autoComplete="off" maxLength={72} required value={email} onChange={e => setEmail(e.target.value)} placeholder="conta@ppa.test"/></Field>
         <Field label={needsPassword ? 'Senha inicial' : 'Nova senha (opcional)'}><input type="password" autoComplete="new-password" minLength={8} maxLength={72} required={needsPassword} value={password} onChange={e => setPassword(e.target.value)}/></Field>
         <Field label="Perfil"><select value={role} onChange={e => setRole(e.target.value as Role)}>{availableRoles.map(r => <option key={r} value={r}>{roles[r]}</option>)}</select></Field>
         <button className="primary" disabled={action.busy || deleting !== null}>{editing ? <Save size={17}/> : <Plus size={17}/>}
@@ -469,7 +464,7 @@ function AdminView({ activeId }: { activeId: number }) {
       <div className="table-wrap"><table><thead><tr><th>Conta</th><th>Nome</th><th>E-mail</th><th>Perfil</th><th>Ações</th></tr></thead>
         <tbody>{people.data?.map(p => <tr key={p.id}>
           <td>#{p.id}</td><td>{p.name}</td><td>{p.email ?? 'Sem credenciais'}</td><td>{roles[p.role]}</td>
-          <td>{p.id <= 5 ? <span className="subtle">Conta de demonstração</span> :
+          <td>{p.id <= 5 ? <span className="subtle">Conta padrão</span> :
             p.id === activeId ? <span className="subtle">Sua conta</span> :
               <div className="row-actions">
                 <button type="button" className="secondary" disabled={action.busy} onClick={() => loadForm(p)}><Pencil size={15}/>Editar</button>
@@ -566,11 +561,9 @@ function LoginView({ onLogin }: { onLogin: (session: Session) => void }) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
-  return <>
-    <Heading icon={<ShieldCheck/>} title="Entrar na plataforma"/>
-    <div className="login-layout">
+  return <div className="login-layout">
       <Card className="login-card">
-        <h2>Área restrita</h2>
+        <Heading icon={<ShieldCheck/>} title="Entrar na plataforma"/>
         <form className="stack" onSubmit={event => {
           event.preventDefault();
           void action.run(async () => {
@@ -581,7 +574,7 @@ function LoginView({ onLogin }: { onLogin: (session: Session) => void }) {
           <Notice error={action.error}/>
           <Field label="E-mail">
             <input type="email" autoComplete="username" required maxLength={100} value={email}
-              onChange={e => setEmail(e.target.value)} placeholder="conta@ppa.test"/>
+              onChange={e => setEmail(e.target.value)}/>
           </Field>
           <div className="field">
             <label htmlFor="login-password">Senha</label>
@@ -597,18 +590,7 @@ function LoginView({ onLogin }: { onLogin: (session: Session) => void }) {
           <button className="primary" disabled={action.busy}><LogIn size={17}/>{action.busy ? 'Entrando…' : 'Entrar'}</button>
         </form>
       </Card>
-      <Card className="demo-accounts">
-        <h2>Contas de demonstração</h2>
-        <ul className="data-list">{(Object.keys(roles) as Role[]).map(role => <li key={role}>
-          <span>{roles[role]}</span>
-          <button className="link-button" type="button" onClick={() => {
-            setEmail(demoEmails[role]); setPassword(''); action.setError('');
-          }} aria-label={'Usar e-mail de ' + roles[role]}>{demoEmails[role]}</button>
-        </li>)}</ul>
-        <p className="demo-password">Senha das contas de demonstração <code>PpaDemo2026!</code></p>
-      </Card>
-    </div>
-  </>;
+  </div>;
 }
 
 function App() {
@@ -647,11 +629,10 @@ function App() {
     <header className="top">
       <button className="icon-button menu-toggle" aria-label={menu ? 'Fechar menu' : 'Abrir menu'} aria-expanded={menu} onClick={() => setMenu(!menu)}>{menu ? <X/> : <Menu/>}</button>
       <div className="brand"><div className="brand-mark"><Leaf size={23}/></div><div><strong>Preservação Ambiental</strong><span>Santa Cruz do Sul · RS</span></div></div>
-      <div className="top-right"><span className="demo-badge">Demonstração</span>
-        {session && <div className="signed-in">
+      {session && <div className="signed-in">
           <span className="role-name">{roles[session.person.role]}</span>
           <button className="icon-button logout" title="Sair da conta" aria-label="Sair da conta" disabled={action.busy} onClick={logout}><LogOut size={17}/></button>
-        </div>}</div>
+      </div>}
     </header>
     <div className="layout">
       <aside className={'sidebar ' + (menu ? 'opened' : '')}>
@@ -673,7 +654,7 @@ function App() {
       </aside>
       <main>
         <Notice error={error || action.error}/>
-        {session === undefined && view === 'login' ? <Empty>Carregando demonstração…</Empty> :
+        {session === undefined && view === 'login' ? <Empty>Carregando…</Empty> :
         <div className="workspace" key={(session?.person.id ?? 'public') + ':' + view}>
           {view === 'login' && <LoginView onLogin={signedIn}/>}
           {session && view === 'calcular' && <CalculatorView fuels={session.fuels} opening={opening} history={() => go('historico')}/>}

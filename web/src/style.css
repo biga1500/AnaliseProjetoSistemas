@@ -34,14 +34,13 @@ svg { flex: 0 0 auto; }
   background: var(--deep-green);
   border-bottom: 1px solid #245448;
 }
-.brand, .top-right { display: flex; gap: 12px; align-items: center; min-width: 0; }
+.brand { display: flex; gap: 12px; align-items: center; min-width: 0; }
 .brand-mark {
   display: grid; place-items: center; width: 40px; height: 40px; flex: 0 0 40px;
   background: #24584a; border: 1px solid #52776b; border-radius: 8px;
 }
 .brand strong { display: block; font-size: 17px; }
 .brand span { display: block; color: #c1d7ce; font-size: 13px; margin-top: 2px; }
-.demo-badge { border: 1px solid #e4bd76; background: #ffedc8; color: #604314; border-radius: 5px; padding: 5px 8px; font-size: 13px; font-weight: 650; }
 .signed-in { display: flex; align-items: center; gap: 8px; }
 .role-name { color: #fff; font-size: 14px; font-weight: 650; }
 .logout.icon-button { min-width: 38px; min-height: 38px; color: #fff; border-color: #52776b; background: #24584a; }
@@ -70,16 +69,14 @@ main { width: 100%; max-width: 1390px; margin-inline: auto; padding: 32px 39px 1
 .steps li.current span { background: var(--green); color: #fff; }
 .calc-grid, .two-grid { display: grid; grid-template-columns: minmax(0, 1.18fr) minmax(0, 1fr); gap: 16px; }
 .two-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
-.login-layout { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 16px; align-items: start; max-width: 900px; }
-.login-card form { margin-top: 17px; }
+.login-layout { width: min(100%, 454px); margin: clamp(0px, 6vh, 54px) auto 0; }
+.login-card { padding: clamp(18px, 3vw, 30px); }
+.login-card .heading { margin-bottom: 22px; }
+.login-card h1 { font-size: clamp(20px, 3vw, 27px); }
 .password-box { position: relative; }
 .password-box input { padding-right: 50px; }
 .password-box .icon-button { position: absolute; right: 3px; top: 3px; min-height: 34px; border-color: transparent; }
 .field > label { font-weight: 650; }
-.demo-accounts .data-list li { flex-wrap: wrap; }
-.demo-accounts .data-list li .link-button { overflow-wrap: anywhere; }
-.demo-password { margin: 15px 0 0; color: var(--muted); font-size: 14px; line-height: 1.5; }
-.demo-password code { margin-left: 3px; font-weight: 650; color: var(--deep-green); }
 .card { min-width: 0; padding: 21px; margin-bottom: 16px; border: 1px solid var(--line); border-radius: 8px; background: var(--paper); }
 .card-title { display: flex; align-items: center; gap: 10px; margin-bottom: 20px; }
 .card-title .tag { margin-left: auto; }
@@ -121,7 +118,6 @@ fieldset { border: 0; padding: 0; margin: 0; display: grid; gap: 14px; min-width
 .payment-body { display: grid; grid-template-columns: 146px minmax(0,1fr); gap: 18px; align-items: center; }
 .payment-body img { width: 146px; height: 146px; padding: 4px; border: 1px solid var(--line); border-radius: 6px; }
 .pay-code { border: 1px solid var(--line); border-radius: 5px; display: flex; justify-content: space-between; align-items: center; padding: 5px 7px 5px 10px; word-break: break-word; min-width: 0; }
-.info-line { color: var(--muted); font-size: 13px; display: flex; gap: 7px; align-items: center; padding: 4px 0 12px; }
 
 .tag { border-radius: 5px; padding: 4px 8px; font-size: 13px; font-weight: 650; color: #465551; background: #ecf0ee; border: 1px solid #e1e8e4; white-space: nowrap; }
 .tag-paga { background: var(--pale); color: #18543e; border-color: #c8dfd1; }
@@ -177,8 +173,7 @@ footer { border-top: 1px solid var(--line); color: var(--muted); margin-top: 18p
   .brand-mark { display: none; }
   .brand strong { font-size: 14px; }
   .brand span { font-size: 12px; }
-  .top-right { gap: 6px; margin-left: auto; }
-  .demo-badge { display: none; }
+  .brand { margin-right: auto; }
   .role-name { font-size: 13px; }
   .layout { display: block; }
   .sidebar { display: none; padding: 13px; border-right: 0; border-bottom: 1px solid var(--line); }
@@ -188,7 +183,7 @@ footer { border-top: 1px solid var(--line); color: var(--muted); margin-top: 18p
   .heading-icon { width: 40px; height: 40px; flex-basis: 40px; }
 }
 @media(max-width: 535px) {
-  .calc-grid, .two-grid, .login-layout { grid-template-columns: 1fr; gap: 0; }
+  .calc-grid, .two-grid { grid-template-columns: 1fr; gap: 0; }
   .steps { padding: 8px 4px; }
   .steps li { font-size: 12px; gap: 4px; }
   .steps li span { width: 21px; height: 21px; flex-basis: 21px; font-size: 12px; }
